@@ -1,0 +1,51 @@
+name: Refresh Threads & Instagram Tokens
+
+# Token jangka panjang Threads dan Instagram berlaku 60 hari. Workflow ini
+# memperpanjangnya tiap minggu dan menyimpan hasilnya kembali ke GitHub Secrets.
+#
+# Butuh secret GH_PAT: fine-grained personal access token untuk repo ini
+# dengan izin "Secrets: Read and write" (GITHUB_TOKEN bawaan tidak bisa
+# mengubah secrets).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * 1' # Senin 09:17 WIB
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh tokens
+        env:
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret GH_PAT belum diisi. Buat fine-grained token dengan izin 'Secrets: Read and write' untuk repo ini."
+            exit 1
+          fi
+
+          status=0
+          refresh() {
+            name="$1"; url="$2"
+            resp=$(curl -sS "$url")
+            token=$(echo "$resp" | jq -r '.access_token // empty')
+            if [ -z "$token" ]; then
+              msg=$(echo "$resp" | jq -c '.error // .')
+              echo "::error::Gagal memperpanjang $name: $msg. Kalau token sudah kedaluwarsa, buat token baru di Meta for Developers (app Thread2Blog) lalu perbarui secret $name."
+              status=1
+              return
+            fi
+            echo "::add-mask::$token"
+            days=$(( $(echo "$resp" | jq -r '.expires_in // 0') / 86400 ))
+            printf '%s' "$token" | gh secret set "$name" --repo "$REPO"
+            echo "$name diperpanjang, berlaku $days hari lagi."
+          }
+
+          refresh THREADS_ACCESS_TOKEN "https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=$THREADS_ACCESS_TOKEN"
+          refresh IG_ACCESS_TOKEN "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=$IG_ACCESS_TOKEN"
+          exit $status
