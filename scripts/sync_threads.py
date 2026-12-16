@@ -48,7 +48,12 @@ def check(resp, service):
             sub = err.get("error_subcode")
             message = err.get("message", "")
             hint = ""
-            if code == 190 or sub in (463, 467):
+            if "checkpoint" in message.lower():
+                hint = (
+                    " -> AKUN KENA CHECKPOINT KEAMANAN. Login ke threads.com dengan akun ini, "
+                    "selesaikan verifikasinya, lalu jalankan ulang workflow (token tidak perlu diganti)."
+                )
+            elif code == 190 or sub in (463, 467):
                 hint = (
                     " -> TOKEN KEDALUWARSA/TIDAK VALID. Buat token baru di Meta for Developers "
                     "(app Thread2Blog) lalu perbarui secret di GitHub."
