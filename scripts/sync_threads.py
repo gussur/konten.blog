@@ -4,14 +4,13 @@ Setiap kegagalan API dilaporkan dengan jelas dan membuat run GitHub Actions
 GAGAL (merah), supaya masalah seperti token kedaluwarsa tidak tersembunyi.
 """
 import base64
-import io
 import os
 import sys
-import textwrap
 import time
 
 import requests
-from PIL import Image, ImageDraw, ImageFont
+
+import slides
 
 LAST_ID_FILE = "last_thread_id.txt"
 TIMEOUT = 60
@@ -114,51 +113,6 @@ def download_fonts():
         r.raise_for_status()
         with open(name, "wb") as f:
             f.write(r.content)
-
-
-def render_slide(idx, total, text, photo_url=None):
-    title_font = ImageFont.truetype("font_serif.ttf", 48)
-    body_font = ImageFont.truetype("font_sans.ttf", 36)
-    header_font = ImageFont.truetype("font_sans.ttf", 24)
-
-    if photo_url:
-        print("Foto ditemukan di Threads pertama! Membuat sampul berfoto...")
-        r = requests.get(photo_url, timeout=TIMEOUT)
-        r.raise_for_status()
-        raw = Image.open(io.BytesIO(r.content)).convert("RGB")
-        w, h = raw.size
-        m = min(w, h)
-        left, top = (w - m) / 2, (h - m) / 2
-        img = raw.crop((left, top, left + m, top + m)).resize((1080, 1080))
-        overlay = Image.new("RGBA", (1080, 1080), (0, 0, 0, 140))
-        img.paste(overlay, (0, 0), overlay)
-        text_color, sub_color, line_color = "#FFFFFF", "#E0E0E0", "#888888"
-    else:
-        img = Image.new("RGB", (1080, 1080), color="#FAF8F5")
-        text_color, sub_color, line_color = "#1A1A1A", "#555555", "#E2E0DC"
-    draw = ImageDraw.Draw(img)
-
-    draw.text((90, 80), "gussur.com — Laju Laku Lalu", fill=sub_color, font=header_font)
-    draw.text((930, 80), f"{idx + 1}/{total}", fill=sub_color, font=header_font)
-    draw.line([(90, 130), (990, 130)], fill=line_color, width=2)
-
-    if idx == 0:
-        font, width, spacing = title_font, 28, 12
-    else:
-        font, width, spacing = body_font, 38, 8
-
-    paragraphs = [p.strip() for p in text.split("\n") if p.strip()]
-    final_text = "\n\n".join("\n".join(textwrap.wrap(p, width=width)) for p in paragraphs)
-    bbox = draw.multiline_textbbox((0, 0), final_text, font=font, align="left", spacing=spacing)
-    y = (1080 - (bbox[3] - bbox[1])) / 2
-    draw.multiline_text((90, max(y, 220)), final_text, fill=text_color, font=font, align="left", spacing=spacing)
-
-    draw.line([(90, 950), (990, 950)], fill=line_color, width=2)
-    draw.text((900, 980), "@gussur", fill=sub_color, font=header_font)
-
-    filename = f"slide_{idx}.jpg"
-    img.save(filename, "JPEG", quality=95)
-    return filename
 
 
 def upload_imgbb(filename, key):
@@ -272,11 +226,10 @@ def main():
 
     try:
         download_fonts()
-        slides = chain[:10]
-        urls = []
-        for idx, text in enumerate(slides):
-            photo = root.get("media_url") if idx == 0 else None
-            urls.append(upload_imgbb(render_slide(idx, len(slides), text, photo), imgbb_key))
+        plan = slides.plan_carousel(chain)
+        print(f"{len(chain)} bagian utas dimuat ke {len(plan)} slide.")
+        files = slides.render(plan, photo_url=root.get("media_url"))
+        urls = [upload_imgbb(f, imgbb_key) for f in files]
         publish_carousel(ig_user_id, ig_token, urls, f"{root_text}\n\n---\nUtas lengkap di gussur.com")
     except (ApiError, requests.RequestException, OSError) as e:
         errors.append(f"Instagram gagal: {e}")
