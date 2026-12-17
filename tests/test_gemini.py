@@ -98,3 +98,18 @@ def test_research_resolves_redirect_urls(monkeypatch, fake_response):
     monkeypatch.setattr(gemini.requests, "head", lambda *a, **k: Head())
     _, sources = gemini.research("k", "m", "p")
     assert sources == [{"title": "kompas.com", "uri": "https://www.kompas.com/artikel-asli"}]
+
+
+def test_429_message_includes_quota_details(monkeypatch, fake_response):
+    body = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED",
+                      "message": "Quota exceeded for metric: generate_content_free_tier_search_grounding, limit: 0",
+                      "details": [{"@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                                   "violations": [{"quotaMetric": "generativelanguage.googleapis.com/search_grounding_requests",
+                                                   "quotaId": "SearchGroundingRequestsPerDayPerProject"}]}]}}
+    monkeypatch.setattr(gemini.requests, "post", lambda *a, **k: fake_response(429, body))
+    with pytest.raises(ApiError) as e:
+        gemini.research("k", "m", "p")
+    msg = str(e.value)
+    assert "kuota Gemini habis" in msg
+    assert "search_grounding" in msg
+    assert "SearchGroundingRequestsPerDayPerProject" in msg
