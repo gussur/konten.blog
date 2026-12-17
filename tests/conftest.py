@@ -12,6 +12,11 @@ class FakeResponse:
         self._data = data
         self.text = text if text is not None else str(data)
 
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(f"HTTP {self.status_code}")
+
     def json(self):
         if self._data is None:
             raise ValueError("not json")
