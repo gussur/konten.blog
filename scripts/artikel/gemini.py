@@ -29,8 +29,26 @@ def _call(method, url, api_key, **kw):
             continue
         break
     if resp.status_code == 429:
-        raise ApiError("Gemini HTTP 429: kuota Gemini habis. Tunggu kuota pulih atau aktifkan billing.")
+        raise ApiError("Gemini HTTP 429: kuota Gemini habis. " + _quota_details(resp)
+                       + " Cek batasnya di AI Studio (Usage & limits), tunggu kuota pulih, atau aktifkan billing.")
     return check(resp, "Gemini")
+
+
+def _quota_details(resp):
+    """Ambil pesan & nama kuota dari respons 429 supaya jelas kuota mana yang habis."""
+    try:
+        err = resp.json().get("error", {})
+    except (ValueError, AttributeError):
+        return ""
+    ids = [
+        v.get("quotaId") or v.get("quotaMetric", "")
+        for d in err.get("details", [])
+        for v in d.get("violations", [])
+    ]
+    parts = [err.get("message", "")]
+    if ids:
+        parts.append("Kuota: " + ", ".join(i for i in ids if i) + ".")
+    return " ".join(p for p in parts if p)
 
 
 def _list_models(api_key):
