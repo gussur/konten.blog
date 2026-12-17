@@ -48,7 +48,12 @@ def check(resp, service):
             sub = err.get("error_subcode")
             message = err.get("message", "")
             hint = ""
-            if code == 190 or sub in (463, 467):
+            if "checkpoint" in message.lower():
+                hint = (
+                    " -> AKUN KENA CHECKPOINT KEAMANAN. Login ke threads.com dengan akun ini, "
+                    "selesaikan verifikasinya, lalu jalankan ulang workflow (token tidak perlu diganti)."
+                )
+            elif code == 190 or sub in (463, 467):
                 hint = (
                     " -> TOKEN KEDALUWARSA/TIDAK VALID. Buat token baru di Meta for Developers "
                     "(app Thread2Blog) lalu perbarui secret di GitHub."
@@ -128,24 +133,35 @@ def upload_imgbb(filename, key):
 # ---------------------------------------------------------------- Instagram
 
 def publish_carousel(ig_user_id, token, image_urls, caption):
-    children = []
-    for i, url in enumerate(image_urls):
+    if len(image_urls) == 1:
+        # Instagram mewajibkan carousel minimal 2 gambar: terbitkan sebagai foto tunggal.
         res = post(
             f"{IG_API}/{ig_user_id}/media",
-            f"Instagram (slide {i + 1})",
+            "Instagram (foto tunggal)",
             params={"access_token": token},
-            data={"image_url": url, "is_carousel_item": "true"},
+            data={"image_url": image_urls[0], "caption": caption},
         )
-        children.append(res["id"])
+        creation_id = res["id"]
+        print(f"Postingan foto tunggal dibuat (ID: {creation_id}). Menunggu status siap publish...")
+    else:
+        children = []
+        for i, url in enumerate(image_urls):
+            res = post(
+                f"{IG_API}/{ig_user_id}/media",
+                f"Instagram (slide {i + 1})",
+                params={"access_token": token},
+                data={"image_url": url, "is_carousel_item": "true"},
+            )
+            children.append(res["id"])
 
-    res = post(
-        f"{IG_API}/{ig_user_id}/media",
-        "Instagram (induk carousel)",
-        params={"access_token": token},
-        data={"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption},
-    )
-    creation_id = res["id"]
-    print(f"Induk carousel dibuat (ID: {creation_id}). Menunggu status siap publish...")
+        res = post(
+            f"{IG_API}/{ig_user_id}/media",
+            "Instagram (induk carousel)",
+            params={"access_token": token},
+            data={"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption},
+        )
+        creation_id = res["id"]
+        print(f"Induk carousel dibuat (ID: {creation_id}). Menunggu status siap publish...")
 
     for attempt in range(12):
         status = get(
