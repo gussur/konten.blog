@@ -3,17 +3,25 @@ import re
 
 from artikel.http import ApiError
 
-_STOPWORDS = {"dan", "di", "ke", "yang", "untuk", "cara", "tips", "dari", "dengan", "sendiri", "the", "a"}
+_STOPWORDS = {
+    "dan", "di", "ke", "yang", "untuk", "cara", "tips", "dari", "dengan", "sendiri", "the", "a",
+    "panduan", "lengkap", "pemula", "murah", "terbaru",
+}
+# Ejaan/sinonim yang sering bertukar -> satu bentuk.
+_VARIANTS = {"touring": "turing", "bike": "sepeda", "bersepeda": "sepeda", "gowes": "sepeda", "running": "lari"}
 
 
 def _tokens(text):
-    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOPWORDS}
+    words = (_VARIANTS.get(w, w) for w in re.findall(r"[a-z]+|[0-9]+", text.lower()))
+    return {w for w in words if w not in _STOPWORDS and not w.isdigit()}
 
 
-def too_similar(a, b):
-    ta, tb = _tokens(a), _tokens(b)
-    if not ta or not tb:
+def too_similar(idea_title, old_title):
+    ta, tb = _tokens(idea_title), _tokens(old_title)
+    if not ta or len(tb) < 2:  # judul lama satu kata terlalu umum untuk dibandingkan
         return False
+    if tb <= ta:  # semua kata penting judul lama ada di ide baru
+        return True
     return len(ta & tb) / len(ta | tb) >= 0.5
 
 

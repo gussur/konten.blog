@@ -15,7 +15,7 @@ Workflow `Draf Artikel Otomatis` berjalan Senin & Kamis 07:13 WIB:
 
 1. mengumpulkan calon ide dari utas Threads terpopuler dan saran pencarian Google;
 2. menilai ide (cocok dengan blog, layak dibagikan, manfaat praktis) dan membuang yang mirip artikel lama;
-3. meriset ide terpilih lewat Gemini + Google Search (minimal 2 sumber);
+3. meriset ide terpilih lewat Gemini + Google Search (minimal 3 situs berbeda);
 4. menulis draf ±1.000 kata bergaya gussur.com, memeriksa mutunya, dan merevisi sekali bila perlu;
 5. menyimpannya sebagai **draft** WordPress dengan kotak catatan (alasan, skor, sumber, usulan judul).
 

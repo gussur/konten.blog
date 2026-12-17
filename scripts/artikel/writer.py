@@ -1,15 +1,27 @@
 """Riset -> tulis -> periksa mutu -> (maks. satu) revisi."""
+from urllib.parse import urlparse
+
 from artikel import gemini, prompts, quality
 from artikel.http import ApiError
 
-MIN_SOURCES = 2
+MIN_SITES = 3  # rancangan: 3-5 sumber nyata
+
+
+def _site(source):
+    host = urlparse(source.get("uri", "")).netloc
+    if not host or "vertexaisearch" in host:  # tautan pengalihan belum terurai: pakai judul (domain)
+        host = source.get("title", "")
+    return host.lower().removeprefix("www.")
 
 
 def research_idea(api_key, model, idea):
-    notes, sources = gemini.research(api_key, model, prompts.research_prompt(idea))
-    if len(sources) < MIN_SOURCES:
-        raise ApiError(f"Riset kurang sumber ({len(sources)} sumber) untuk ide: {idea['title']}")
-    return notes, sources
+    sites = set()
+    for _ in range(2):  # Gemini kadang menjawab tanpa mencari: coba sekali lagi
+        notes, sources = gemini.research(api_key, model, prompts.research_prompt(idea))
+        sites = {_site(s) for s in sources}
+        if len(sites) >= MIN_SITES:
+            return notes, sources
+    raise ApiError(f"Riset kurang sumber ({len(sites)} situs, minimal {MIN_SITES}) untuk ide: {idea['title']}")
 
 
 def write_article(api_key, model, idea, notes, sources):
@@ -26,6 +38,12 @@ def produce(api_key, model, idea):
     issues = quality.check_draft(article.get("markdown", ""))
     if issues:
         print("Draf pertama perlu revisi: " + " | ".join(issues))
-        article = revise_article(api_key, model, article, issues)
-        issues = quality.check_draft(article.get("markdown", ""))
+        try:
+            revised = revise_article(api_key, model, article, issues)
+            if not revised.get("markdown"):
+                raise ApiError("hasil revisi tanpa isi artikel")
+            article = revised
+            issues = quality.check_draft(article["markdown"])
+        except ApiError as e:
+            issues = issues + [f"Revisi otomatis gagal ({e}); ini draf pertama."]
     return article, sources, issues

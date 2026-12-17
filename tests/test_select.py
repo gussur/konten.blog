@@ -36,3 +36,15 @@ def test_scoring_prompt_mentions_existing_titles():
 def test_banned_phrases_cover_poetic_words():
     for w in ("sejatinya", "relung", "syahdu", "semesta"):
         assert w in prompts.BANNED_PHRASES
+
+
+def test_too_similar_catches_spelling_variant():
+    assert select.too_similar("Merakit sepeda touring untuk pemula", "Merakit Sepeda Turing Sendiri")
+
+
+def test_too_similar_catches_long_title_containing_old_one():
+    assert select.too_similar("Panduan lengkap merakit sepeda turing murah untuk pemula 2027", "Merakit Sepeda Turing Sendiri")
+
+
+def test_too_similar_ignores_one_word_old_title():
+    assert not select.too_similar("Tips lari pagi untuk pemula", "Lari")

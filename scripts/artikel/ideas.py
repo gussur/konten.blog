@@ -39,16 +39,22 @@ def threads_top_posts(token, limit=50, top=8):
 
 
 def search_suggestions(pillars):
-    seen, out = set(), []
+    seen, out, failed = set(), [], []
     for pillar in pillars:
         for q in (pillar, f"{pillar} cara", f"{pillar} tips"):
-            r = requests.get(SUGGEST_URL, params={"client": "firefox", "hl": "id", "q": q}, timeout=TIMEOUT)
-            r.raise_for_status()
-            data = r.json()
+            try:
+                r = requests.get(SUGGEST_URL, params={"client": "firefox", "hl": "id", "q": q}, timeout=TIMEOUT)
+                r.raise_for_status()
+                data = r.json()
+            except (requests.RequestException, ValueError):
+                failed.append(q)
+                continue
             for s in data[1] if len(data) > 1 else []:
                 if s not in seen:
                     seen.add(s)
                     out.append({"source": "google", "text": s})
+    if failed:
+        print(f"::warning::{len(failed)} permintaan saran Google gagal (mis. '{failed[0]}'); hasil lain tetap dipakai.")
     return out
 
 

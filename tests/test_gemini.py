@@ -78,3 +78,23 @@ def test_429_message(monkeypatch, fake_response):
     monkeypatch.setattr(gemini.requests, "post", lambda *a, **k: fake_response(429, {"error": {"code": 429, "message": "quota"}}))
     with pytest.raises(ApiError, match="kuota Gemini habis"):
         gemini.generate_json("k", "m", "p")
+
+
+def test_call_retries_once_on_503(monkeypatch, fake_response):
+    replies = [fake_response(503, {"error": {"code": 503, "message": "overloaded"}}), text_reply(fake_response, '{"ok": true}')]
+    monkeypatch.setattr(gemini.requests, "post", lambda *a, **k: replies.pop(0))
+    monkeypatch.setattr(gemini.time, "sleep", lambda s: None)
+    assert gemini.generate_json("k", "m", "p") == {"ok": True}
+
+
+def test_research_resolves_redirect_urls(monkeypatch, fake_response):
+    grounding = {"groundingChunks": [{"web": {"uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc", "title": "kompas.com"}}]}
+    monkeypatch.setattr(gemini.requests, "post", lambda *a, **k: text_reply(fake_response, "c", grounding))
+
+    class Head:
+        status_code = 302
+        headers = {"Location": "https://www.kompas.com/artikel-asli"}
+
+    monkeypatch.setattr(gemini.requests, "head", lambda *a, **k: Head())
+    _, sources = gemini.research("k", "m", "p")
+    assert sources == [{"title": "kompas.com", "uri": "https://www.kompas.com/artikel-asli"}]

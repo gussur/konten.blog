@@ -50,3 +50,15 @@ def test_collect_raises_when_all_sources_empty(monkeypatch):
     monkeypatch.setattr(ideas, "search_suggestions", blocked)
     with pytest.raises(ApiError, match="Tidak ada calon ide"):
         ideas.collect_candidates("t")
+
+
+def test_search_suggestions_keeps_partial_results_when_one_query_blocked(monkeypatch, fake_response, capsys):
+    def get(url, params=None, **k):
+        if params["q"].endswith("tips"):
+            return fake_response(429, None, text="Too Many Requests")
+        return fake_response(200, [params["q"], [params["q"] + " pemula"]])
+
+    monkeypatch.setattr(ideas.requests, "get", get)
+    out = ideas.search_suggestions(["lari"])
+    assert [o["text"] for o in out] == ["lari pemula", "lari cara pemula"]
+    assert "::warning::" in capsys.readouterr().out

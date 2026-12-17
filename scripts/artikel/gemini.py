@@ -1,6 +1,7 @@
 """Klien REST Gemini (tanpa SDK): pilih model, minta JSON, riset dengan Google Search."""
 import json
 import re
+import time
 
 import requests
 
@@ -15,7 +16,18 @@ def _headers(api_key):
 
 
 def _call(method, url, api_key, **kw):
-    resp = getattr(requests, method)(url, headers=_headers(api_key), timeout=TIMEOUT * 3, **kw)
+    for attempt in range(2):
+        try:
+            resp = getattr(requests, method)(url, headers=_headers(api_key), timeout=TIMEOUT * 3, **kw)
+        except requests.Timeout:
+            if attempt:
+                raise
+            time.sleep(20)
+            continue
+        if resp.status_code >= 500 and not attempt:  # model sibuk/gangguan sesaat: coba sekali lagi
+            time.sleep(20)
+            continue
+        break
     if resp.status_code == 429:
         raise ApiError("Gemini HTTP 429: kuota Gemini habis. Tunggu kuota pulih atau aktifkan billing.")
     return check(resp, "Gemini")
@@ -93,5 +105,16 @@ def research(api_key, model, prompt):
         uri = web.get("uri")
         if uri and uri not in seen:
             seen.add(uri)
-            sources.append({"title": web.get("title", uri), "uri": uri})
+            sources.append({"title": web.get("title", uri), "uri": _resolve(uri)})
     return text, sources
+
+
+def _resolve(uri):
+    """Tautan grounding Gemini berupa pengalihan; ambil alamat aslinya bila bisa."""
+    if "grounding-api-redirect" not in uri:
+        return uri
+    try:
+        r = requests.head(uri, allow_redirects=False, timeout=15)
+        return r.headers.get("Location") or uri
+    except requests.RequestException:
+        return uri
