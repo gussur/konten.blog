@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 font_*.ttf
 slide_*.jpg
+.superpowers/

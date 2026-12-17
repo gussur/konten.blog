@@ -1,0 +1,39 @@
+name: Draf Artikel Otomatis
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 0 * * 1,4' # Senin & Kamis 07:13 WIB
+
+concurrency:
+  group: article-draft
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+
+      - name: Install Dependencies
+        run: pip install requests pytest
+
+      # Kode yang rusak tidak boleh sampai menulis draf.
+      - name: Run Tests
+        run: pytest -q
+
+      - name: Buat Draf Artikel
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+        run: python scripts/make_article.py
