@@ -6,7 +6,7 @@ on:
     - cron: '0 * * * *'
 
 permissions:
-  contents: write # Izin agar GitHub Actions bisa menyimpan file last_thread_id.txt
+  contents: write # simpan status sinkronisasi dan gambar slide (folder ig/)
 
 concurrency:
   group: threads-sync
@@ -27,6 +27,11 @@ jobs:
       - name: Install Dependencies
         run: pip install pillow requests
 
+      - name: Git identity
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
       - name: Run Generator and Publisher
         env:
           WP_URL: ${{ secrets.WP_URL }}
@@ -35,15 +40,12 @@ jobs:
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
         run: python scripts/sync_threads.py
 
       # Tetap jalan walau langkah sebelumnya gagal sebagian, supaya utas yang
       # sudah diproses tidak dikirim ulang tiap jam.
-      - name: Commit Last Processed ID
+      - name: Commit Sync State
         if: always()
         run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add last_thread_id.txt
-          git diff --staged --quiet || (git commit -m "chore: update last processed thread ID" && git push)
+          git add last_thread_id.txt sync_state.json 2>/dev/null || git add last_thread_id.txt
+          git diff --staged --quiet || (git commit -m "chore: update sync state" && git push)

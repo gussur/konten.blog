@@ -5,12 +5,14 @@ GAGAL (merah), supaya masalah seperti token kedaluwarsa tidak tersembunyi.
 """
 import base64
 import os
+import subprocess
 import sys
 import time
 
 import requests
 
 import slides
+import sync_state
 from artikel.http import TIMEOUT, ApiError, get, post
 
 LAST_ID_FILE = "last_thread_id.txt"
@@ -78,16 +80,6 @@ def download_fonts():
         r.raise_for_status()
         with open(name, "wb") as f:
             f.write(r.content)
-
-
-def upload_imgbb(filename, key):
-    with open(filename, "rb") as f:
-        res = post("https://api.imgbb.com/1/upload", "ImgBB", data={"key": key}, files={"image": f})
-    data = res.get("data") or {}
-    url = data.get("display_url") or data.get("url")
-    if not url:
-        raise ApiError(f"ImgBB tidak mengembalikan URL gambar: {res}")
-    return url
 
 
 # ---------------------------------------------------------------- Instagram
@@ -170,15 +162,14 @@ def main():
     threads_token = env("THREADS_ACCESS_TOKEN")
     ig_user_id = env("IG_USER_ID")
     ig_token = env("IG_ACCESS_TOKEN")
-    imgbb_key = env("IMGBB_API_KEY")
     wp_url = env("WP_URL").rstrip("/")
     wp_user = env("WP_USERNAME")
     wp_password = env("WP_APP_PASSWORD")
 
-    last_id = ""
+    legacy_last_id = ""
     if os.path.exists(LAST_ID_FILE):
         with open(LAST_ID_FILE) as f:
-            last_id = f.read().strip()
+            legacy_last_id = f.read().strip()
 
     try:
         result = fetch_thread_chain(threads_token)
@@ -192,37 +183,51 @@ def main():
     root_id = root.get("id", "")
     root_text = root.get("text", "")
 
-    if root_id == last_id:
-        print(f"Utas terbaru (ID: {root_id}) sudah pernah diproses. Tidak ada yang baru.")
+    state, tasks = sync_state.plan(sync_state.load(), root_id, legacy_last_id)
+    if not tasks:
+        print(f"Utas terbaru (ID: {root_id}) sudah diproses "
+              f"(berhasil: {', '.join(state.get('done', [])) or '-'}). Tidak ada yang baru.")
+        sync_state.save(state)
         return
 
-    print(f"Utas BARU ditemukan (ID: {root_id}), {len(chain)} bagian.")
+    print(f"Utas {root_id}, {len(chain)} bagian. Dikerjakan: {', '.join(tasks)} "
+          f"(percobaan ke-{state.get('attempts', 0) + 1} dari {sync_state.MAX_ATTEMPTS}).")
 
-    errors = []
+    results, errors = {}, []
 
-    try:
-        download_fonts()
-        plan = slides.plan_carousel(chain)
-        print(f"{len(chain)} bagian utas dimuat ke {len(plan)} slide.")
-        files = slides.render(plan, photo_url=root.get("media_url"))
-        urls = [upload_imgbb(f, imgbb_key) for f in files]
-        publish_carousel(ig_user_id, ig_token, urls, f"{root_text}\n\n---\nUtas lengkap di gussur.com")
-    except (ApiError, requests.RequestException, OSError) as e:
-        errors.append(f"Instagram gagal: {e}")
+    if "ig" in tasks:
+        try:
+            download_fonts()
+            plan = slides.plan_carousel(chain)
+            print(f"{len(chain)} bagian utas dimuat ke {len(plan)} slide.")
+            files = slides.render(plan, photo_url=root.get("media_url"))
+            urls = sync_state.host_images(files, root_id, state)
+            publish_carousel(ig_user_id, ig_token, urls, f"{root_text}\n\n---\nUtas lengkap di gussur.com")
+            results["ig"] = True
+        except (ApiError, requests.RequestException, OSError, RuntimeError,
+                subprocess.CalledProcessError) as e:
+            errors.append(f"Instagram gagal: {e}")
 
-    try:
-        send_wordpress(wp_url, wp_user, wp_password, root_text, chain)
-    except (ApiError, requests.RequestException) as e:
-        errors.append(f"WordPress gagal: {e}")
+    if "wp" in tasks:
+        try:
+            send_wordpress(wp_url, wp_user, wp_password, root_text, chain)
+            results["wp"] = True
+        except (ApiError, requests.RequestException) as e:
+            errors.append(f"WordPress gagal: {e}")
 
-    # Tandai utas sudah diproses walau sebagian gagal, supaya tidak terjadi
-    # posting ganda tiap jam. Kegagalan tetap muncul sebagai run merah.
+    # Catat hasil per bagian: yang berhasil tidak diulang, yang gagal dicoba lagi
+    # di run berikutnya sampai batas percobaan.
+    state = sync_state.record(state, results)
+    sync_state.save(state)
     with open(LAST_ID_FILE, "w") as f:
         f.write(root_id)
 
     if errors:
+        left = sync_state.MAX_ATTEMPTS - state["attempts"]
         for e in errors:
             print(f"::error::{e}")
+        print(f"Akan dicoba lagi pada run berikutnya ({left} percobaan tersisa)." if left > 0
+              else "Batas percobaan habis; utas ini tidak dicoba lagi.")
         sys.exit(1)
     print("Selesai: IG dan WordPress berhasil.")
 

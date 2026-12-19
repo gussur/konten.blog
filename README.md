@@ -6,6 +6,10 @@ Otomatisasi konten untuk gussur.com.
 
 Workflow `Sync Threads to WP and IG Carousel` (tiap jam) mengambil utas Threads terbaru, menerbitkannya
 sebagai carousel/foto Instagram, dan menyimpan gabungan utasnya sebagai draf WordPress.
+Gambar slide disimpan di folder `ig/` repo ini (5 utas terakhir) dan diambil Instagram dari
+alamat raw GitHub, jadi tidak lagi bergantung pada ImgBB (secret `IMGBB_API_KEY` boleh dihapus).
+Status per utas ada di `sync_state.json`: bila Instagram atau WordPress gagal, hanya bagian itu
+yang dicoba lagi pada run berikutnya, paling banyak 3 kali.
 Token Threads dan Instagram diperpanjang tiap Senin oleh `Refresh Threads & Instagram Tokens`
 (butuh secret `GH_PAT`).
 
