@@ -82,7 +82,7 @@ def host_images(files, root_id, state):
             _git("rm", "-r", "-q", f"{IMAGE_DIR}/{old}")
     state["hosted"] = keep
 
-    _git("add", folder)
+    _git("add", "-f", folder)  # slide_*.jpg ada di .gitignore
     _git("commit", "-q", "-m", f"chore: slide Instagram utas {root_id}")
     _git("pull", "--rebase", "-q")
     _git("push", "-q")
