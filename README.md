@@ -29,6 +29,25 @@ dipakai model Gemini Flash stabil terbaru.
 
 Jalankan manual: Actions → Draf Artikel Otomatis → Run workflow.
 
+## Utas menjadi artikel
+
+Workflow `Utas Jadi Artikel` (tiap jam) mengembangkan draf utas pilihanmu menjadi artikel 600-1.200 kata.
+
+1. Di WordPress, buka draf `[Threads] ...` yang layak jadi artikel.
+2. Bila mau memberi arahan, tulis `Catatan: ...` (satu baris) di paling atas.
+3. Ubah statusnya menjadi **Tertunda** (Pending Review), lalu simpan.
+4. Setelah diproses, isinya berganti menjadi artikel dan statusnya kembali **Draf**. Tidak pernah terbit sendiri.
+
+Sebelum terbit:
+
+- hapus kotak catatan di atas (berisi sudut, usulan judul, sumber, dan utas asli);
+- periksa bagian bertanda `[CEK: ...]`, yaitu fakta yang tidak ditemukan di sumber;
+- isi atau hapus `[PENGALAMAN AGUS: ...]`.
+
+Bila muncul `Gagal dikembangkan: ...` di atas draf, utasnya tidak berubah. Untuk mencoba lagi, tandai
+Tertunda sekali lagi. Paling banyak dua utas diproses per run, dan jadwal GitHub bisa terlambat; supaya
+segera, jalankan manual: Actions → Utas Jadi Artikel → Run workflow.
+
 ## Uji
 
 ```bash

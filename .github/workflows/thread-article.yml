@@ -1,0 +1,42 @@
+name: Utas Jadi Artikel
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *' # tiap jam; hanya bekerja bila ada draf utas berstatus Tertunda
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thread-article
+  cancel-in-progress: false
+
+jobs:
+  expand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+
+      - name: Install Dependencies
+        run: pip install requests pytest
+
+      # Kode yang rusak tidak boleh sampai mengubah draf.
+      - name: Run Tests
+        run: pytest -q
+
+      - name: Kembangkan Utas Tertunda
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+        run: python scripts/expand_threads.py
