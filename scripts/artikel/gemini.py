@@ -1,37 +1,41 @@
-"""Klien REST Gemini (tanpa SDK): pilih model, minta JSON, riset dengan Google Search."""
+"""Klien REST Gemini lewat Vertex AI (tanpa SDK): minta JSON, riset dengan Google Search."""
 import json
-import re
 import time
 
 import requests
 
 from artikel.http import TIMEOUT, ApiError, check
 
-API = "https://generativelanguage.googleapis.com/v1beta"
-_EXCLUDE = ("preview", "exp", "lite", "tts", "image", "live", "audio", "embedding")
+API = "https://aiplatform.googleapis.com/v1/publishers/google/models"
+DEFAULT_MODEL = "gemini-3.5-flash"  # sama dengan threads-scheduler, sudah terbukti jalan dengan kunci ini
+RETRY_WAITS = (20, 40, 60)
+
+
+def model_name(preferred=""):
+    return preferred or DEFAULT_MODEL
 
 
 def _headers(api_key):
     return {"x-goog-api-key": api_key, "Content-Type": "application/json"}
 
 
-def _call(method, url, api_key, **kw):
-    for attempt in range(2):
+def _call(api_key, model, body):
+    """Kirim satu permintaan; 429, gangguan server, dan waktu habis dicoba lagi dengan jeda."""
+    for wait in (*RETRY_WAITS, None):
         try:
-            resp = getattr(requests, method)(url, headers=_headers(api_key), timeout=TIMEOUT * 3, **kw)
+            resp = requests.post(f"{API}/{model}:generateContent", headers=_headers(api_key), json=body,
+                                 timeout=TIMEOUT * 3)
         except requests.Timeout:
-            if attempt:
+            if wait is None:
                 raise
-            time.sleep(20)
-            continue
-        if resp.status_code >= 500 and not attempt:  # model sibuk/gangguan sesaat: coba sekali lagi
-            time.sleep(20)
-            continue
-        break
+        else:
+            if wait is None or not (resp.status_code == 429 or resp.status_code >= 500):
+                break
+        time.sleep(wait)
     if resp.status_code == 429:
-        raise ApiError("Gemini HTTP 429: kuota Gemini habis. " + _quota_details(resp)
-                       + " Cek batasnya di AI Studio (Usage & limits), tunggu kuota pulih, atau aktifkan billing.")
-    return check(resp, "Gemini")
+        raise ApiError("Gemini HTTP 429: kuota Vertex habis. " + _quota_details(resp)
+                       + " Cek kuota dan billing proyek di Google Cloud Console.")
+    return check(resp, "Gemini (Vertex)")
 
 
 def _quota_details(resp):
@@ -51,41 +55,6 @@ def _quota_details(resp):
     return " ".join(p for p in parts if p)
 
 
-def _list_models(api_key):
-    names, token = [], None
-    while True:
-        params = {"pageSize": 1000}
-        if token:
-            params["pageToken"] = token
-        data = _call("get", f"{API}/models", api_key, params=params)
-        for m in data.get("models", []):
-            if "generateContent" in m.get("supportedGenerationMethods", []):
-                names.append(m["name"].removeprefix("models/"))
-        token = data.get("nextPageToken")
-        if not token:
-            return names
-
-
-def _version(name):
-    return tuple(int(n) for n in re.findall(r"\d+", name.split("-flash")[0]))
-
-
-def resolve_model(api_key, preferred=""):
-    names = _list_models(api_key)
-    if preferred:
-        if preferred in names:
-            return preferred
-        options = ", ".join(sorted(n for n in names if n.startswith("gemini-")))
-        raise ApiError(f"Model Gemini '{preferred}' tidak tersedia. Pilihan: {options}")
-    stable = [
-        n for n in names
-        if n.startswith("gemini-") and "-flash" in n and not any(x in n for x in _EXCLUDE)
-    ]
-    if not stable:
-        raise ApiError(f"Tidak ada model Gemini Flash stabil. Tersedia: {', '.join(names)}")
-    return max(stable, key=_version)
-
-
 def _text(data):
     try:
         parts = data["candidates"][0]["content"]["parts"]
@@ -101,7 +70,7 @@ def generate_json(api_key, model, prompt, temperature=0.7):
     }
     text = ""
     for _ in range(2):
-        text = _text(_call("post", f"{API}/models/{model}:generateContent", api_key, json=body))
+        text = _text(_call(api_key, model, body))
         try:
             return json.loads(text)
         except ValueError:
@@ -112,9 +81,9 @@ def generate_json(api_key, model, prompt, temperature=0.7):
 def research(api_key, model, prompt):
     body = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "tools": [{"google_search": {}}],
+        "tools": [{"googleSearch": {}}],
     }
-    data = _call("post", f"{API}/models/{model}:generateContent", api_key, json=body)
+    data = _call(api_key, model, body)
     text = _text(data)
     chunks = data["candidates"][0].get("groundingMetadata", {}).get("groundingChunks", [])
     sources, seen = [], set()

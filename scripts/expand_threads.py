@@ -59,13 +59,13 @@ def _expand(key, model, wp, post):
 
 def main():
     try:
-        key = _env("GEMINI_API_KEY")
+        key = _env("VERTEX_API_KEY")
         wp = (_env("WP_URL"), _env("WP_USERNAME"), _env("WP_APP_PASSWORD"))
         posts = wordpress.pending_threads(*wp)
         if not posts:
             print("Tidak ada utas berstatus Tertunda.")
             return
-        model = gemini.resolve_model(key, os.environ.get("GEMINI_MODEL", "").strip())
+        model = gemini.model_name(os.environ.get("VERTEX_MODEL", "").strip())
     except ERRORS as e:
         print(f"::error::{e}")
         sys.exit(1)

@@ -32,9 +32,9 @@ class WP:
 
 @pytest.fixture
 def setup(monkeypatch):
-    for k, v in {"GEMINI_API_KEY": "g", "WP_URL": "https://wp", "WP_USERNAME": "u", "WP_APP_PASSWORD": "p"}.items():
+    for k, v in {"VERTEX_API_KEY": "g", "WP_URL": "https://wp", "WP_USERNAME": "u", "WP_APP_PASSWORD": "p"}.items():
         monkeypatch.setenv(k, v)
-    monkeypatch.setattr(et.gemini, "resolve_model", lambda *a: "gemini-x")
+    monkeypatch.setattr(et.gemini, "model_name", lambda *a: "gemini-x")
 
     def make(n=1, produce=lambda *a: (ARTICLE, ANGLE, SOURCES, [])):
         monkeypatch.setattr(et.thread_writer, "produce", produce)
@@ -116,7 +116,7 @@ def test_wordpress_save_failure_is_red_and_keeps_post_pending(setup):
 
 def test_no_pending_never_calls_gemini(setup, monkeypatch):
     setup(n=0)
-    monkeypatch.setattr(et.gemini, "resolve_model", raising(AssertionError("Gemini dipanggil")))
+    monkeypatch.setattr(et.gemini, "model_name", raising(AssertionError("Gemini dipanggil")))
     et.main()
 
 
@@ -138,7 +138,7 @@ def test_one_failure_does_not_stop_next(setup):
 
 def test_missing_secret_is_red_without_touching_posts(setup, monkeypatch):
     wp = setup()
-    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("VERTEX_API_KEY", "")
     run_red()
     assert wp.saved == {}
 

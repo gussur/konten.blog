@@ -20,11 +20,11 @@ def _env(name):
 
 def main():
     try:
-        key = _env("GEMINI_API_KEY")
+        key = _env("VERTEX_API_KEY")
         wp = (_env("WP_URL"), _env("WP_USERNAME"), _env("WP_APP_PASSWORD"))
         threads_token = _env("THREADS_ACCESS_TOKEN")
 
-        model = gemini.resolve_model(key, os.environ.get("GEMINI_MODEL", "").strip())
+        model = gemini.model_name(os.environ.get("VERTEX_MODEL", "").strip())
         print(f"Model Gemini: {model}")
 
         titles = wordpress.existing_titles(*wp)

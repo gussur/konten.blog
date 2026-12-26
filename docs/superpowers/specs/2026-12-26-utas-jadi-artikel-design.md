@@ -113,7 +113,9 @@ Kotak catatan juga memuat sudut, tiga usulan judul, meta description, dan sumber
 
 ## Batasan
 
-- Python, `requests`, dan secret yang sudah ada; tidak ada secret baru.
+- Python, `requests`, dan secret WordPress yang sudah ada. Gemini dipanggil lewat Vertex AI dengan
+  secret `VERTEX_API_KEY` (keputusan Agus, 26 Desember 2026), karena riset lewat kunci AI Studio
+  selalu ditolak dengan galat kuota 429.
 - Repo publik: log hanya memuat ID pos dan hasil, bukan judul atau isi draf.
 - Jadwal GitHub bisa terlambat, kadang beberapa jam. Untuk segera, jalankan manual.
 

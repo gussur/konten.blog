@@ -3,17 +3,6 @@ import pytest
 from artikel import gemini
 from artikel.http import ApiError
 
-MODELS = {
-    "models": [
-        {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]},
-        {"name": "models/gemini-3-flash-preview", "supportedGenerationMethods": ["generateContent"]},
-        {"name": "models/gemini-3-flash", "supportedGenerationMethods": ["generateContent"]},
-        {"name": "models/gemini-3-flash-lite", "supportedGenerationMethods": ["generateContent"]},
-        {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
-    ]
-}
-
-
 def text_reply(fake_response, text, grounding=None):
     cand = {"content": {"parts": [{"text": text}]}}
     if grounding is not None:
@@ -21,20 +10,22 @@ def text_reply(fake_response, text, grounding=None):
     return fake_response(200, {"candidates": [cand]})
 
 
-def test_resolve_model_picks_newest_stable_flash(monkeypatch, fake_response):
-    monkeypatch.setattr(gemini.requests, "get", lambda *a, **k: fake_response(200, MODELS))
-    assert gemini.resolve_model("k") == "gemini-3-flash"
+def test_model_name_default_and_override():
+    assert gemini.model_name("") == "gemini-3.5-flash"
+    assert gemini.model_name("gemini-x") == "gemini-x"
 
 
-def test_resolve_model_keeps_known_preferred(monkeypatch, fake_response):
-    monkeypatch.setattr(gemini.requests, "get", lambda *a, **k: fake_response(200, MODELS))
-    assert gemini.resolve_model("k", "gemini-2.5-flash") == "gemini-2.5-flash"
+def test_calls_vertex_with_key_in_header(monkeypatch, fake_response):
+    sent = {}
 
+    def post(url, headers=None, **k):
+        sent.update(url=url, headers=headers)
+        return text_reply(fake_response, "{}")
 
-def test_resolve_model_unknown_preferred_lists_options(monkeypatch, fake_response):
-    monkeypatch.setattr(gemini.requests, "get", lambda *a, **k: fake_response(200, MODELS))
-    with pytest.raises(ApiError, match="gemini-3-flash"):
-        gemini.resolve_model("k", "gemini-9-ultra")
+    monkeypatch.setattr(gemini.requests, "post", post)
+    gemini.generate_json("RAHASIA", "gemini-x", "p")
+    assert sent["url"] == "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-x:generateContent"
+    assert sent["headers"]["x-goog-api-key"] == "RAHASIA"
 
 
 def test_generate_json_parses_object(monkeypatch, fake_response):
@@ -71,19 +62,41 @@ def test_research_returns_unique_sources(monkeypatch, fake_response):
     text, sources = gemini.research("k", "m", "p")
     assert text == "catatan"
     assert sources == [{"title": "A", "uri": "https://a"}, {"title": "B", "uri": "https://b"}]
-    assert sent["tools"] == [{"google_search": {}}]
+    assert sent["tools"] == [{"googleSearch": {}}]
+
+
+@pytest.fixture(autouse=True)
+def no_sleep(monkeypatch):
+    waits = []
+    monkeypatch.setattr(gemini.time, "sleep", waits.append)
+    return waits
+
+
+def test_call_recovers_from_temporary_429(monkeypatch, fake_response, no_sleep):
+    busy = fake_response(429, {"error": {"code": 429, "message": "busy"}})
+    replies = [busy, busy, text_reply(fake_response, '{"ok": true}')]
+    monkeypatch.setattr(gemini.requests, "post", lambda *a, **k: replies.pop(0))
+    assert gemini.generate_json("k", "m", "p") == {"ok": True}
+    assert no_sleep == [20, 40]
+
+
+def test_call_does_not_retry_bad_request(monkeypatch, fake_response, no_sleep):
+    monkeypatch.setattr(gemini.requests, "post",
+                        lambda *a, **k: fake_response(403, {"error": {"code": 403, "message": "key"}}))
+    with pytest.raises(ApiError):
+        gemini.generate_json("k", "m", "p")
+    assert no_sleep == []
 
 
 def test_429_message(monkeypatch, fake_response):
     monkeypatch.setattr(gemini.requests, "post", lambda *a, **k: fake_response(429, {"error": {"code": 429, "message": "quota"}}))
-    with pytest.raises(ApiError, match="kuota Gemini habis"):
+    with pytest.raises(ApiError, match="kuota Vertex habis"):
         gemini.generate_json("k", "m", "p")
 
 
 def test_call_retries_once_on_503(monkeypatch, fake_response):
     replies = [fake_response(503, {"error": {"code": 503, "message": "overloaded"}}), text_reply(fake_response, '{"ok": true}')]
     monkeypatch.setattr(gemini.requests, "post", lambda *a, **k: replies.pop(0))
-    monkeypatch.setattr(gemini.time, "sleep", lambda s: None)
     assert gemini.generate_json("k", "m", "p") == {"ok": True}
 
 
@@ -110,6 +123,6 @@ def test_429_message_includes_quota_details(monkeypatch, fake_response):
     with pytest.raises(ApiError) as e:
         gemini.research("k", "m", "p")
     msg = str(e.value)
-    assert "kuota Gemini habis" in msg
+    assert "kuota Vertex habis" in msg
     assert "search_grounding" in msg
     assert "SearchGroundingRequestsPerDayPerProject" in msg

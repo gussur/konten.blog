@@ -23,9 +23,9 @@ Workflow `Draf Artikel Otomatis` berjalan Senin & Kamis 07:13 WIB:
 4. menulis draf ±1.000 kata bergaya gussur.com, memeriksa mutunya, dan merevisi sekali bila perlu;
 5. menyimpannya sebagai **draft** WordPress dengan kotak catatan (alasan, skor, sumber, usulan judul).
 
-Butuh secret `GEMINI_API_KEY` (dari Google AI Studio). Opsional: variabel repo `GEMINI_MODEL`
-(Settings → Secrets and variables → Actions → Variables) untuk memilih model tertentu; kalau kosong,
-dipakai model Gemini Flash stabil terbaru.
+Butuh secret `VERTEX_API_KEY`: kunci Vertex AI yang sama dengan di repo `threads-scheduler`. Dipakai juga
+oleh `Utas Jadi Artikel`. Opsional: variabel repo `VERTEX_MODEL` untuk memilih model lain; kalau kosong,
+dipakai `gemini-3.5-flash`. Secret dan variabel `GEMINI_*` yang lama tidak dipakai lagi.
 
 Jalankan manual: Actions → Draf Artikel Otomatis → Run workflow.
 
