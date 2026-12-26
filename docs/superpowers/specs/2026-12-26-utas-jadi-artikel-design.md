@@ -1,6 +1,6 @@
 # Utas menjadi artikel — rancangan
 
-Status: menunggu persetujuan Agus
+Status: disetujui Agus, 26 Desember 2026
 
 ## Maksud
 
@@ -88,7 +88,8 @@ Bekal     : cara menghitung batas aman dari posisi start sendiri.
 - Lugas, kalimat pendek, subjudul yang memberi tahu isi. Maksimal satu kiasan per bagian.
 - Ditutup dengan bekal pembaca, bukan petuah. Tidak wajib berupa daftar.
 - Gaya mengikuti utas itu sendiri, termasuk pilihan "aku" atau "saya", ditambah dua contoh
-  artikel Agus. Agus yang memastikan contohnya memang tulisannya.
+  pilihan Agus: "Satu Setengah Kilometer Sebelum Garis Finis" dan "Yuk, Merakit Sepeda
+  Touring".
 - Tidak mengarang pengalaman: pakai penanda `[PENGALAMAN AGUS: ...]` yang sudah ada.
 - Orang biasa yang sengaja tidak dinamai di utas juga tidak dinamai di artikel.
 
