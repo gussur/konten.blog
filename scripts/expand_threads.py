@@ -39,8 +39,8 @@ def _expand(key, model, wp, post):
         if not thread:
             raise thread_writer.BahanKurang("Isi utas kosong.")
         article, angle, sources, issues = thread_writer.produce(key, model, thread, note)
-        titles = article.get("titles") or [FALLBACK_TITLE]
-        meta = article.get("meta_description") or ""
+        titles = [render.plain(t) for t in article.get("titles") or [FALLBACK_TITLE]]
+        meta = render.plain(article.get("meta_description") or "")
         content = (render.thread_note_box(angle, sources, titles, meta, issues, thread,
                                           note, thread_post.images(post["raw"]))
                    + render.to_html(article["markdown"]))
