@@ -62,7 +62,7 @@ def test_success_saves_article(setup):
     saved = wp.saved[1]
     assert (saved["title"], saved["excerpt"]) == ("Judul RAHASIA", "Meta")
     assert "Catatan otomatis" in saved["content"] and "<h2>Sub</h2>" in saved["content"]
-    assert "Utas RAHASIA 1." in saved["content"]
+    assert "Utas RAHASIA 1." in saved["content"] and "arah" in saved["content"]
 
 
 def test_missing_titles_falls_back(setup):
@@ -79,7 +79,8 @@ def test_not_enough_material_returns_thread_and_stays_green(setup, capsys):
     assert "::warning::" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("error", [ApiError("kuota habis"), requests.Timeout("lama"), KeyError("content")])
+@pytest.mark.parametrize("error", [ApiError("kuota habis"), requests.Timeout("lama"), KeyError("content"),
+                                   TypeError("x"), ValueError("x")])
 def test_gemini_failure_returns_thread_and_is_red(setup, error):
     wp = setup(produce=raising(error))
     run_red()

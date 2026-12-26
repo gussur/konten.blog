@@ -23,3 +23,9 @@ def test_thread_note_box():
 def test_empty_sections_hidden():
     html = box(angle={**ANGLE, "perbedaan": []}, issues=[])
     assert "berbeda" not in html and "Masalah" not in html
+
+
+def test_owner_note_and_images_are_kept():
+    html = box(note="bahas <wave>", images=["https://a.example/1.jpg"])
+    assert "bahas &lt;wave&gt;" in html and '<img src="https://a.example/1.jpg"' in html
+    assert "Arahanmu" not in box()

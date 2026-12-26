@@ -41,9 +41,10 @@ def _expand(key, model, wp, post):
         article, angle, sources, issues = thread_writer.produce(key, model, thread, note)
         titles = article.get("titles") or [FALLBACK_TITLE]
         meta = article.get("meta_description") or ""
-        content = (render.thread_note_box(angle, sources, titles, meta, issues, thread)
+        content = (render.thread_note_box(angle, sources, titles, meta, issues, thread,
+                                          note, thread_post.images(post["raw"]))
                    + render.to_html(article["markdown"]))
-    except ERRORS as e:
+    except Exception as e:  # jawaban AI tak terduga pun harus mengembalikan draf, bukan menggantungnya
         lacking = isinstance(e, thread_writer.BahanKurang)
         reason = str(e) if isinstance(e, ApiError) else f"gangguan jaringan atau jawaban Gemini ({type(e).__name__})"
         _save_if_unchanged(wp, post, content=thread_post.with_failure(post["raw"], reason))
@@ -74,7 +75,7 @@ def main():
     for post in posts[:MAX_PER_RUN]:
         try:
             ok = _expand(key, model, wp, post) and ok
-        except ERRORS as e:  # WordPress tidak bisa dibaca/disimpan: pos tetap Tertunda
+        except Exception as e:  # WordPress tidak bisa dibaca/disimpan: pos tetap Tertunda
             print(f"::error::Pos {post['id']}: WordPress gagal ({type(e).__name__}); dicoba lagi run berikutnya.")
             ok = False
     if not ok:

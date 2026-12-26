@@ -40,3 +40,31 @@ def test_is_thread_import():
     assert tp.is_thread_import("Judul diganti", RAW)
     assert tp.is_thread_import("[Threads] Pukul 06.30", "<p>x</p>")
     assert not tp.is_thread_import("Artikel biasa", "<p>x</p>")
+
+
+def test_literal_less_than_is_kept():
+    raw = "<p>Pace < 6:00 aman untuk 10K.</p><p>Bagian dua > satu.</p>"
+    assert tp.parse(raw)[1] == "Pace < 6:00 aman untuk 10K.\n\nBagian dua > satu."
+
+
+def test_link_target_is_kept():
+    raw = '<p>Lihat <a href="https://a.example/x?a=1&amp;b=2">aturan</a>.</p>'
+    assert tp.parse(raw)[1] == "Lihat aturan (https://a.example/x?a=1&b=2)."
+
+
+def test_images():
+    raw = '<p>a</p><img class="x" src="https://a.example/1.jpg" alt=""/><img src="data:xx">'
+    assert tp.images(raw) == ["https://a.example/1.jpg"]
+
+
+def test_marker_line_removed_anywhere():
+    assert tp.parse("<p>Satu.<br>Diimpor otomatis dari Utas Threads (1 bagian)</p>") == ("", "Satu.")
+
+
+def test_note_variants():
+    assert tp.parse("<p>Catatan : arah</p><p>Satu.</p>") == ("arah", "Satu.")
+    raw = "<p>Gagal dikembangkan: kuota<br>Catatan: arah</p><p>Satu.</p>"
+    assert tp.parse(raw) == ("arah", "Satu.")
+    again = tp.with_failure(raw, "baru")
+    assert tp.parse(again) == ("arah", "Satu.") and "kuota" not in again
+    assert again.count("<p>") == again.count("</p>")

@@ -23,7 +23,7 @@ def test_angle_ok(monkeypatch):
 @pytest.mark.parametrize("change", [
     {"karena": ""}, {"bekal": " "}, {"tambahan": ANGLE["tambahan"][:2]},
     {"tambahan": ANGLE["tambahan"][:2] + [{"fakta": "f", "sumber": 9}]},  # sumber tidak ada
-    {"tambahan": None},
+    {"tambahan": None}, {"tambahan": 3}, {"tambahan": [{"fakta": "f", "sumber": "²"}] * 3},
 ])
 def test_angle_rejected(monkeypatch, change):
     with pytest.raises(tw.BahanKurang):
@@ -133,5 +133,54 @@ def test_other_prompts_carry_their_material():
     assert "ARAHAN" in thread_prompts.research("UTAS", "ARAHAN")
     assert "1. a.com" in thread_prompts.angle("UTAS", "", "RISET", SRC)
     assert "ARTIKEL" in thread_prompts.fact_check("ARTIKEL", "UTAS", "RISET", SRC)
-    r = thread_prompts.revise({"markdown": "ARTIKEL"}, ["MASALAH"], "UTAS", "RISET")
-    assert "ARTIKEL" in r and "MASALAH" in r and "[PENGALAMAN AGUS:" in r
+    r = thread_prompts.revise({"markdown": "ARTIKEL"}, ["MASALAH"], "UTAS", "ARAHAN", ANGLE, "RISET", SRC)
+    for part in ("ARTIKEL", "MASALAH", "[PENGALAMAN AGUS:", "ARAHAN", '"ternyata": "Y"', "1. a.com"):
+        assert part in r
+
+
+def test_prompts_limit_markdown_syntax():
+    assert "Markdown yang boleh" in thread_prompts.write("U", "", ANGLE, "R", SRC)
+
+
+@pytest.mark.parametrize("value, expected", [("Beda", ["Beda"]), (3, []), (["a", None, " "], ["a"])])
+def test_angle_differences_normalized(monkeypatch, value, expected):
+    assert angle_with(monkeypatch, perbedaan=value)["perbedaan"] == expected
+
+
+@pytest.mark.parametrize("titles, expected", [
+    ("Judul Bagus", ["Judul Bagus"]), ([None, {"judul": "X"}, " A "], ["A"]), (3, []), ({"a": 1}, [])])
+def test_article_fields_normalized(monkeypatch, titles, expected):
+    Fake(monkeypatch, write={"titles": titles, "meta_description": ["m"], "markdown": "Isi."})
+    article = run()[0]
+    assert article["titles"] == expected and article["meta_description"] == ""
+
+
+def test_article_markdown_must_be_text(monkeypatch):
+    Fake(monkeypatch, write={**DRAFT, "markdown": ["a"]})
+    with pytest.raises(ApiError):
+        run()
+
+
+@pytest.mark.parametrize("facts", [True, "900 pelari", None])
+def test_malformed_fact_check_is_reported(monkeypatch, facts):
+    Fake(monkeypatch, facts=[facts])
+    assert any("Pemeriksaan fakta gagal" in i for i in run()[3])
+
+
+def test_revision_without_titles_keeps_old_ones(monkeypatch):
+    Fake(monkeypatch, quality=[["Panjang"], []], revision={"markdown": "Baru."})
+    article = run()[0]
+    assert (article["markdown"], article["titles"], article["meta_description"]) == ("Baru.", ["a"], "m")
+
+
+@pytest.mark.parametrize("text, quote, expected", [
+    ("Tahun 2026 ada 12 lomba", "2", "Tahun 2026 ada 12 lomba"),
+    ("Ada 2.026 orang", "026", "Ada 2.026 orang"),
+    ("Dua 900 dan 900", "900", "Dua 900 dan 900"),  # tidak unik: hanya dicatat
+    ("Lihat [aturan 2 jam](https://a.example) ya", "2 jam",
+     "Lihat [aturan 2 jam](https://a.example) [CEK: x] ya"),
+    ("Lihat [ini](https://a.example/900) ya", "900", "Lihat [ini](https://a.example/900) ya"),
+])
+def test_marker_never_breaks_text(text, quote, expected):
+    md, issues = tw.mark_unverified(text, [{"kutipan": quote, "alasan": "x"}])
+    assert md == expected and len(issues) == 1

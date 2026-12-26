@@ -21,6 +21,8 @@ RULES = f"""ATURAN MENULIS:
 - Jangan mengarang pengalaman pribadi Agus. Bila cerita pribadi akan membantu, tulis penanda
   [PENGALAMAN AGUS: apa yang perlu diceritakan di sini].
 - Orang biasa yang sengaja tidak dinamai di utas juga tidak dinamai di artikel.
+- Markdown yang boleh: "##", "###", **tebal**, "- ", "1. ", dan [teks](alamat). Tanpa *miring*, tabel,
+  kutipan ">", atau judul "#".
 - Kata/frasa TERLARANG: {", ".join(BANNED_PHRASES)}."""
 
 ARTICLE_JSON = '{"titles": [3 usulan judul], "meta_description": str (maks 155 karakter), "markdown": str}'
@@ -118,25 +120,31 @@ Daftar sumber:
 
 Laporkan hanya yang TIDAK didukung utas maupun riset, termasuk hitungan yang salah dan pengalaman pribadi
 yang tidak ada di utas. Abaikan penanda [PENGALAMAN AGUS: ...]. "kutipan" harus disalin persis dari
-artikel, sependek mungkin.
+artikel: potongan unik sepanjang 4 sampai 10 kata yang memuat fakta itu, bukan angka saja.
 
 Jawab JSON: {{"tidak_ditemukan": [{{"kutipan": str, "alasan": str}}]}}"""
 
 
-def revise(article, issues, thread, notes):
+def revise(article, issues, thread, note, angle, notes, sources):
     return f"""Artikel berikut punya masalah:
 {chr(10).join("- " + i for i in issues)}
 
 Perbaiki semua masalah itu. Fakta yang tidak didukung dihapus atau diganti dengan fakta dari bahan.
-Pertahankan penanda [PENGALAMAN AGUS: ...]. Panjang tetap 600 sampai 1.200 kata.
-
+Pertahankan sudut, semua "tambahan", dan penanda [PENGALAMAN AGUS: ...]. Panjang tetap 600 sampai 1.200 kata.
+{_direction(note)}
 {RULES}
 
 {MATERIAL_NOTE}
 
+Sudut:
+{json.dumps(angle, ensure_ascii=False, indent=1)}
+
 {_block("utas", thread)}
 
 {_block("riset", notes)}
+
+Daftar sumber:
+{_numbered(sources)}
 
 Artikel (JSON):
 {json.dumps(article, ensure_ascii=False)}

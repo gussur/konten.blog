@@ -77,7 +77,7 @@ def note_box(idea, others, sources, titles, meta, issues):
     return "\n".join(parts)
 
 
-def thread_note_box(angle, sources, titles, meta, issues, thread):
+def thread_note_box(angle, sources, titles, meta, issues, thread, note="", images=()):
     """Kotak catatan artikel dari utas. Tidak memuat penanda impor, agar tidak diproses ulang."""
     e = lambda s: _html.escape(str(s), quote=False)
     items = lambda xs: "".join(f"<li>{e(x)}</li>" for x in xs)
@@ -89,6 +89,8 @@ def thread_note_box(angle, sources, titles, meta, issues, thread):
         f"<p><strong>Usulan judul:</strong></p><ol>{items(titles)}</ol>",
         f"<p><strong>Meta description:</strong> {e(meta)}</p>",
     ]
+    if note:
+        parts.append(f"<p><strong>Arahanmu:</strong> {e(note)}</p>")
     if angle.get("perbedaan"):
         parts.append(f"<p><strong>Utas dan riset berbeda:</strong></p><ul>{items(angle['perbedaan'])}</ul>")
     if issues:
@@ -97,5 +99,6 @@ def thread_note_box(angle, sources, titles, meta, issues, thread):
                  + "".join(f'<li><a href="{_html.escape(s["uri"])}">{e(s["title"])}</a></li>' for s in sources) + "</ul>")
     parts.append("<p><strong>Utas asli:</strong></p>"
                  + "".join(f"<p>{e(p)}</p>".replace("\n", "<br>") for p in thread.split("\n\n")))
+    parts += [f'<p><img src="{_html.escape(u)}" style="max-width:100%"></p>' for u in images]
     parts.append("</div>")
     return "\n".join(parts)
