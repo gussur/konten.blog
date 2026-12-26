@@ -6,6 +6,9 @@ from artikel.prompts import BANNED_PHRASES
 MIN_WORDS, MAX_WORDS = 800, 1300
 MIN_TAKEAWAYS = 3
 MAX_AVG_SENTENCE = 22
+THREAD_MIN_WORDS, THREAD_MAX_WORDS = 600, 1200
+MAX_OVERLAP = 0.25
+RUN = 6  # jumlah kata berurutan yang dianggap salinan
 
 
 def _takeaway_items(markdown):
@@ -16,22 +19,47 @@ def _takeaway_items(markdown):
     return len(re.findall(r"^\s*(?:-|\*|\d+\.)\s+\S", section, re.M))
 
 
-def check_draft(markdown):
+def check_draft(markdown, min_words=MIN_WORDS, max_words=MAX_WORDS, takeaway=True):
     issues = []
     prose = re.sub(r"^#+ .*$", "", markdown, flags=re.M)
     words = len(prose.split())
-    if not MIN_WORDS <= words <= MAX_WORDS:
-        issues.append(f"Panjang {words} kata; harus {MIN_WORDS}-{MAX_WORDS} kata.")
+    if not min_words <= words <= max_words:
+        issues.append(f"Panjang {words} kata; harus {min_words}-{max_words} kata.")
     low = markdown.lower()
     for phrase in BANNED_PHRASES:
         if phrase in low:
             issues.append(f"Memakai frasa puitis terlarang: '{phrase}'.")
     n = _takeaway_items(markdown)
-    if n < MIN_TAKEAWAYS:
+    if takeaway and n < MIN_TAKEAWAYS:
         issues.append(f"Bagian 'Yang bisa langsung kamu pakai' hanya {n} butir; minimal {MIN_TAKEAWAYS}.")
     sentences = [s for s in re.split(r"[.!?]+\s", prose) if s.split()]
     if sentences:
         avg = sum(len(s.split()) for s in sentences) / len(sentences)
         if avg > MAX_AVG_SENTENCE:
             issues.append(f"Rata-rata kalimat {avg:.0f} kata; terlalu panjang (maks {MAX_AVG_SENTENCE}).")
+    return issues
+
+
+def _words(text):
+    return re.findall(r"\w+", re.sub(r"^#+ .*$", "", text, flags=re.M).lower())
+
+
+def overlap(markdown, thread):
+    """Bagian kata artikel yang termasuk rangkaian RUN kata yang juga ada di utas (0-1)."""
+    art, src = _words(markdown), _words(thread)
+    if not art:
+        return 0.0
+    runs = {tuple(src[i:i + RUN]) for i in range(len(src) - RUN + 1)}
+    copied = set()
+    for i in range(len(art) - RUN + 1):
+        if tuple(art[i:i + RUN]) in runs:
+            copied.update(range(i, i + RUN))
+    return len(copied) / len(art)
+
+
+def check_thread_article(markdown, thread):
+    issues = check_draft(markdown, THREAD_MIN_WORDS, THREAD_MAX_WORDS, takeaway=False)
+    share = overlap(markdown, thread)
+    if share > MAX_OVERLAP:
+        issues.append(f"Kemiripan dengan utas {share:.0%}; maksimal {MAX_OVERLAP:.0%}.")
     return issues

@@ -5,6 +5,7 @@ import re
 
 import requests
 
+from artikel import thread_post
 from artikel.http import TIMEOUT, check
 
 
@@ -43,3 +44,41 @@ def create_draft(wp_url, user, password, title, html_content, excerpt):
         timeout=TIMEOUT,
     )
     return check(resp, "WordPress (simpan draf)")["id"]
+
+
+def _editable(item):
+    return {"id": item["id"], "title": html.unescape(item["title"]["raw"]), "raw": item["content"]["raw"],
+            "modified": item["modified_gmt"], "status": item["status"]}
+
+
+def pending_threads(wp_url, user, password):
+    """Pos berstatus Tertunda (pending) hasil impor Threads, terlama lebih dulu."""
+    resp = requests.get(
+        f"{wp_url.rstrip('/')}/wp-json/wp/v2/posts",
+        params={"status": "pending", "context": "edit", "per_page": 100, "orderby": "date", "order": "asc"},
+        headers=_auth(user, password),
+        timeout=TIMEOUT,
+    )
+    posts = [_editable(i) for i in check(resp, "WordPress (draf Tertunda)")]
+    return [p for p in posts if thread_post.is_thread_import(p["title"], p["raw"])]
+
+
+def get_post(wp_url, user, password, post_id):
+    resp = requests.get(
+        f"{wp_url.rstrip('/')}/wp-json/wp/v2/posts/{post_id}",
+        params={"context": "edit"},
+        headers=_auth(user, password),
+        timeout=TIMEOUT,
+    )
+    return _editable(check(resp, "WordPress (baca draf)"))
+
+
+def save_draft(wp_url, user, password, post_id, **fields):
+    """Perbarui pos; statusnya selalu draft."""
+    resp = requests.post(
+        f"{wp_url.rstrip('/')}/wp-json/wp/v2/posts/{post_id}",
+        json={**fields, "status": "draft"},
+        headers=_auth(user, password),
+        timeout=TIMEOUT,
+    )
+    check(resp, "WordPress (simpan draf)")

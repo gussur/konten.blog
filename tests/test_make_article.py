@@ -31,10 +31,10 @@ def test_note_box_contains_sources_and_issues():
 
 @pytest.fixture
 def env(monkeypatch):
-    for k, v in {"GEMINI_API_KEY": "g", "WP_URL": "https://wp", "WP_USERNAME": "u",
+    for k, v in {"VERTEX_API_KEY": "g", "WP_URL": "https://wp", "WP_USERNAME": "u",
                  "WP_APP_PASSWORD": "p", "THREADS_ACCESS_TOKEN": "t"}.items():
         monkeypatch.setenv(k, v)
-    monkeypatch.setattr(make_article.gemini, "resolve_model", lambda key, pref="": "gemini-x")
+    monkeypatch.setattr(make_article.gemini, "model_name", lambda pref="": "gemini-x")
     monkeypatch.setattr(make_article.wordpress, "existing_titles", lambda *a: ["Judul lama"])
     monkeypatch.setattr(make_article.ideas, "collect_candidates", lambda t: [{"source": "google", "text": "bikepacking"}])
     monkeypatch.setattr(make_article.gemini, "generate_json", lambda *a, **k: {"ideas": [IDEA]})

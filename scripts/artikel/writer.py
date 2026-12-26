@@ -14,14 +14,18 @@ def _site(source):
     return host.lower().removeprefix("www.")
 
 
-def research_idea(api_key, model, idea):
+def research_prompted(api_key, model, prompt, suffix=""):
     sites = set()
     for _ in range(2):  # Gemini kadang menjawab tanpa mencari: coba sekali lagi
-        notes, sources = gemini.research(api_key, model, prompts.research_prompt(idea))
+        notes, sources = gemini.research(api_key, model, prompt)
         sites = {_site(s) for s in sources}
         if len(sites) >= MIN_SITES:
             return notes, sources
-    raise ApiError(f"Riset kurang sumber ({len(sites)} situs, minimal {MIN_SITES}) untuk ide: {idea['title']}")
+    raise ApiError(f"Riset kurang sumber ({len(sites)} situs, minimal {MIN_SITES}){suffix}")
+
+
+def research_idea(api_key, model, idea):
+    return research_prompted(api_key, model, prompts.research_prompt(idea), f" untuk ide: {idea['title']}")
 
 
 def write_article(api_key, model, idea, notes, sources):

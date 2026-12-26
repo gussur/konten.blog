@@ -29,3 +29,27 @@ def test_check_draft_flags_long_sentences():
     long_sentence = " ".join(["kata"] * 40) + ". "
     md = "## A\n\n" + long_sentence * 25 + "\n\n## Yang bisa langsung kamu pakai\n\n- a\n- b\n- c\n"
     assert any("kalimat" in i for i in quality.check_draft(md))
+
+
+def words(prefix, n):
+    return " ".join(f"{prefix}{i}" for i in range(n))
+
+
+def test_overlap():
+    t = words("a", 10)
+    assert quality.overlap(t.upper() + ".", t) == 1.0
+    assert quality.overlap(words("b", 20), t) == 0.0
+    assert quality.overlap(t + " " + words("b", 30), t) == 0.25
+    assert quality.overlap("", t) == 0.0
+
+
+def test_overlap_ignores_headings():
+    t = words("a", 10)
+    assert quality.overlap(f"## {t}\n\n{words('b', 10)}", t) == 0.0
+
+
+def test_thread_article_limits():
+    ok = ". ".join(words(f"k{i}x", 10) for i in range(70)) + "."
+    assert quality.check_thread_article(ok, "utas lain") == []
+    assert any("Panjang" in i for i in quality.check_thread_article(words("b", 100), "utas"))
+    assert any("Kemiripan" in i for i in quality.check_thread_article(ok, ok))

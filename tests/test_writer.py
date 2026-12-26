@@ -70,3 +70,9 @@ def test_produce_keeps_first_draft_when_revision_fails(monkeypatch):
     article, _, issues = writer.produce("k", "m", IDEA)
     assert article is first
     assert any("Revisi otomatis gagal" in i for i in issues)
+
+
+def test_research_prompted_error_has_no_idea_title(monkeypatch):
+    monkeypatch.setattr(writer.gemini, "research", lambda *a: ("c", []))
+    with pytest.raises(ApiError, match=r"minimal 3\)$"):
+        writer.research_prompted("k", "m", "prompt")

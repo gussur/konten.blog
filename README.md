@@ -23,11 +23,30 @@ Workflow `Draf Artikel Otomatis` berjalan Senin & Kamis 07:13 WIB:
 4. menulis draf ±1.000 kata bergaya gussur.com, memeriksa mutunya, dan merevisi sekali bila perlu;
 5. menyimpannya sebagai **draft** WordPress dengan kotak catatan (alasan, skor, sumber, usulan judul).
 
-Butuh secret `GEMINI_API_KEY` (dari Google AI Studio). Opsional: variabel repo `GEMINI_MODEL`
-(Settings → Secrets and variables → Actions → Variables) untuk memilih model tertentu; kalau kosong,
-dipakai model Gemini Flash stabil terbaru.
+Butuh secret `VERTEX_API_KEY`: kunci Vertex AI yang sama dengan di repo `threads-scheduler`. Dipakai juga
+oleh `Utas Jadi Artikel`. Opsional: variabel repo `VERTEX_MODEL` untuk memilih model lain; kalau kosong,
+dipakai `gemini-3.5-flash`. Secret dan variabel `GEMINI_*` yang lama tidak dipakai lagi.
 
 Jalankan manual: Actions → Draf Artikel Otomatis → Run workflow.
+
+## Utas menjadi artikel
+
+Workflow `Utas Jadi Artikel` (tiap jam) mengembangkan draf utas pilihanmu menjadi artikel 600-1.200 kata.
+
+1. Di WordPress, buka draf `[Threads] ...` yang layak jadi artikel.
+2. Bila mau memberi arahan, tulis `Catatan: ...` (satu baris) di paling atas.
+3. Ubah statusnya menjadi **Tertunda** (Pending Review), lalu simpan.
+4. Setelah diproses, isinya berganti menjadi artikel dan statusnya kembali **Draf**. Tidak pernah terbit sendiri.
+
+Sebelum terbit:
+
+- hapus kotak catatan di atas (berisi sudut, usulan judul, sumber, dan utas asli);
+- periksa bagian bertanda `[CEK: ...]`, yaitu fakta yang tidak ditemukan di sumber;
+- isi atau hapus `[PENGALAMAN AGUS: ...]`.
+
+Bila muncul `Gagal dikembangkan: ...` di atas draf, utasnya tidak berubah. Untuk mencoba lagi, tandai
+Tertunda sekali lagi. Paling banyak dua utas diproses per run, dan jadwal GitHub bisa terlambat; supaya
+segera, jalankan manual: Actions → Utas Jadi Artikel → Run workflow.
 
 ## Uji
 
