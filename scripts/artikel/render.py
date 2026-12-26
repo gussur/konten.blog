@@ -75,3 +75,27 @@ def note_box(idea, others, sources, titles, meta, issues):
                      + "".join(f"<li>{e(i)}</li>" for i in issues) + "</ul>")
     parts.append("</div>")
     return "\n".join(parts)
+
+
+def thread_note_box(angle, sources, titles, meta, issues, thread):
+    """Kotak catatan artikel dari utas. Tidak memuat penanda impor, agar tidak diproses ulang."""
+    e = lambda s: _html.escape(str(s), quote=False)
+    items = lambda xs: "".join(f"<li>{e(x)}</li>" for x in xs)
+    parts = [
+        '<div style="background:#fff8db;border:1px solid #e6d48a;padding:16px;margin-bottom:24px">',
+        "<p><strong>Catatan otomatis (hapus sebelum terbit)</strong></p>",
+        f"<p><strong>Dikira:</strong> {e(angle['dikira'])}<br><strong>Ternyata:</strong> {e(angle['ternyata'])}<br>"
+        f"<strong>Karena:</strong> {e(angle['karena'])}<br><strong>Bekal pembaca:</strong> {e(angle['bekal'])}</p>",
+        f"<p><strong>Usulan judul:</strong></p><ol>{items(titles)}</ol>",
+        f"<p><strong>Meta description:</strong> {e(meta)}</p>",
+    ]
+    if angle.get("perbedaan"):
+        parts.append(f"<p><strong>Utas dan riset berbeda:</strong></p><ul>{items(angle['perbedaan'])}</ul>")
+    if issues:
+        parts.append(f"<p><strong>Masalah yang masih tersisa:</strong></p><ul>{items(issues)}</ul>")
+    parts.append("<p><strong>Sumber riset:</strong></p><ul>"
+                 + "".join(f'<li><a href="{_html.escape(s["uri"])}">{e(s["title"])}</a></li>' for s in sources) + "</ul>")
+    parts.append("<p><strong>Utas asli:</strong></p>"
+                 + "".join(f"<p>{e(p)}</p>".replace("\n", "<br>") for p in thread.split("\n\n")))
+    parts.append("</div>")
+    return "\n".join(parts)
