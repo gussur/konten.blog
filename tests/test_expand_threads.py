@@ -156,3 +156,9 @@ def test_logs_hide_content(setup, capsys, produce):
         pass
     out = "".join(capsys.readouterr())
     assert "RAHASIA" not in out and "1" in out
+
+
+def test_title_and_excerpt_have_no_markup(setup):
+    wp = setup(produce=lambda *a: ({**ARTICLE, "titles": ["**Judul** *A*"], "meta_description": "*M*"}, ANGLE, SOURCES, []))
+    et.main()
+    assert (wp.saved[1]["title"], wp.saved[1]["excerpt"]) == ("Judul A", "M")

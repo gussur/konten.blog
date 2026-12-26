@@ -1,52 +1,125 @@
-"""Markdown sederhana -> HTML, dan kotak catatan di atas draf."""
+"""Markdown -> HTML, dan kotak catatan di atas draf."""
 import html as _html
 import re
 
+_TAGS = {"b": "strong", "strong": "strong", "i": "em", "em": "em"}
+
 
 def _inline(text):
+    kept = []
+
+    def keep(value):
+        kept.append(value)
+        return f"\x00{len(kept) - 1}\x00"
+
     text = _html.escape(text, quote=False)
-    text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
-    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', text)
-    return text
+    text = re.sub(r"\\([*_`#\[\]>~|-])", lambda m: keep(m.group(1)), text)
+    # Alamat disimpan dulu supaya "_" dan "*" di dalamnya tidak dianggap format.
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
+                  lambda m: keep(f'<a href="{m.group(2)}">') + m.group(1) + keep("</a>"), text)
+    text = re.sub(r"https?://[^\s\x00]+", lambda m: keep(m.group(0)), text)
+    text = re.sub(r"&lt;(/?)(strong|em|b|i)&gt;", lambda m: f"<{m.group(1)}{_TAGS[m.group(2).lower()]}>", text, flags=re.I)
+    text = re.sub(r"&lt;br\s*/?&gt;", "<br>", text, flags=re.I)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = re.sub(r"\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*", r"<strong><em>\1</em></strong>", text)
+    text = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"<strong>\1</strong>", text)
+    text = re.sub(r"(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)", r"<strong>\1</strong>", text)
+    text = re.sub(r"(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=\S)\*(?![\w*])", r"<em>\1</em>", text)
+    text = re.sub(r"(?<!\w)_(?=[^\s_])([^_]+?)(?<=\S)_(?!\w)", r"<em>\1</em>", text)
+    text = re.sub(r"\s*\*\*(?=\s)|\*\*", "", text)  # tanda tebal tanpa pasangan
+    return re.sub(r"\x00(\d+)\x00", lambda m: kept[int(m.group(1))], text)
+
+
+def plain(text):
+    """Teks tanpa format, untuk judul dan ringkasan."""
+    return _html.unescape(re.sub(r"</?(?:strong|em|br|a)\b[^>]*>", "", _inline(text))).strip()
+
+
+def _cells(line):
+    return [_inline(c.strip()) for c in line.strip().strip("|").split("|")]
+
+
+def _table(rows):
+    row = lambda cells, tag: "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"
+    return ("<table><thead>" + row(_cells(rows[0]), "th") + "</thead><tbody>"
+            + "".join(row(_cells(r), "td") for r in rows[2:]) + "</tbody></table>")
+
+
+def _heading(marks, text):
+    text = re.sub(r"</?strong>", "", _inline(text.rstrip("# ")))
+    level = min(max(len(marks), 2), 4)
+    return f"<h{level}>{text}</h{level}>"
 
 
 def to_html(markdown):
-    out, para, lst = [], [], None
+    out, para, quote, items = [], [], [], []
+    list_open = ""  # tag pembuka daftar yang sedang dikumpulkan
+    after_blank = True
 
-    def flush_para():
+    def flush_text():
         if para:
             out.append("<p>" + _inline(" ".join(para)) + "</p>")
             para.clear()
+        if quote:
+            out.append("<blockquote><p>" + _inline(" ".join(quote)) + "</p></blockquote>")
+            quote.clear()
 
-    def flush_list():
-        nonlocal lst
-        if lst:
-            tag, items = lst
-            out.append(f"<{tag}>" + "".join(f"<li>{_inline(i)}</li>" for i in items) + f"</{tag}>")
-            lst = None
+    def flush():
+        nonlocal list_open
+        flush_text()
+        if items:
+            out.append(f"<{list_open}>" + "".join(f"<li>{_inline(i)}</li>" for i in items) + f"</{list_open[:2]}>")
+            items.clear()
+        list_open = ""
 
-    for raw in markdown.splitlines():
-        line = raw.strip()
-        h = re.match(r"^(#{2,3}) (.+)$", line)
-        ul = re.match(r"^[-*] (.+)$", line)
-        ol = re.match(r"^\d+\. (.+)$", line)
-        if h:
-            flush_para(); flush_list()
-            level = len(h.group(1))
-            out.append(f"<h{level}>{_inline(h.group(2))}</h{level}>")
-        elif ul or ol:
-            flush_para()
-            tag = "ul" if ul else "ol"
-            if not lst or lst[0] != tag:
-                flush_list()
-                lst = (tag, [])
-            lst[1].append((ul or ol).group(1))
-        elif not line:
-            flush_para(); flush_list()
+    lines = [line.strip() for line in markdown.strip().splitlines()]
+    if lines and lines[0].startswith("# "):  # judul artikel; WordPress sudah menampilkannya
+        lines = lines[1:]
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        heading = re.match(r"^(#{1,6})\s+(.+)$", line)
+        bullet = re.match(r"^[-*+•]\s+(.+)$", line)
+        number = re.match(r"^(\d+)[.)]\s+(.+)$", line)
+        if not line:
+            flush_text()
+            after_blank = True
+            i += 1
+            continue
+        if re.match(r"^(-{3,}|\*{3,}|_{3,})$", line):
+            flush()
+            out.append("<hr>")
+        elif line.startswith("|") and i + 1 < len(lines) and re.match(r"^\|?[\s:|-]*-[\s:|-]*$", lines[i + 1]):
+            flush()
+            end = i
+            while end < len(lines) and lines[end].startswith("|"):
+                end += 1
+            out.append(_table(lines[i:end]))
+            i = end - 1
+        elif heading:
+            flush()
+            out.append(_heading(*heading.groups()))
+        elif bullet or number:
+            flush_text()
+            kind = "ul" if bullet else "ol"
+            if list_open[:2] != kind:
+                flush()
+                start = int(number.group(1)) if number else 1
+                list_open = kind if start == 1 else f'{kind} start="{start}"'
+            items.append(bullet.group(1) if bullet else number.group(2))
+        elif line.startswith(">"):
+            if not quote:
+                flush()
+            quote.append(line.lstrip("> "))
+        elif items and not after_blank:
+            items[-1] += " " + line
         else:
-            flush_list()
+            if items or quote:
+                flush()
             para.append(line)
-    flush_para(); flush_list()
+        after_blank = False
+        i += 1
+    flush()
     return "\n".join(out)
 
 

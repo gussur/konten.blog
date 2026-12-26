@@ -81,3 +81,12 @@ def test_main_exits_1_on_network_error(env, monkeypatch, capsys):
         make_article.main()
     assert e.value.code == 1
     assert "::error::" in capsys.readouterr().out
+
+
+def test_title_and_excerpt_have_no_markup(env, monkeypatch):
+    sent = []
+    article = {**ARTICLE, "titles": ["**Judul** *A*"], "meta_description": "*M*"}
+    monkeypatch.setattr(make_article.writer, "produce", lambda *a: (article, SOURCES, []))
+    monkeypatch.setattr(make_article.wordpress, "create_draft", lambda *a: sent.append((a[3], a[5])) or 9)
+    make_article.main()
+    assert sent == [("Judul A", "M")]
