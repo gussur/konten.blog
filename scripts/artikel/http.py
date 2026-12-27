@@ -1,7 +1,11 @@
 """Pembungkus HTTP bersama: setiap kegagalan API menjadi ApiError yang jelas."""
+import time
+
 import requests
+from urllib3.exceptions import NewConnectionError
 
 TIMEOUT = 60
+CONNECT_WAITS = (30, 60)  # jeda (detik) sebelum mencoba menyambung lagi
 
 
 class ApiError(RuntimeError):
@@ -36,9 +40,31 @@ def check(resp, service):
     return data
 
 
+def _never_connected(error):
+    """True bila sambungan tidak sempat terbentuk, jadi server pasti belum menerima apa pun."""
+    reason = getattr(error.args[0], "reason", None) if error.args else None
+    return isinstance(error, requests.ConnectTimeout) or isinstance(reason, NewConnectionError)
+
+
+def send(method, url, **kw):
+    """requests.get/post yang mencoba lagi hanya bila sambungan gagal dibuka.
+
+    Permintaan yang mungkin sudah sampai tidak diulang, supaya tidak ada pos ganda.
+    """
+    kw.setdefault("timeout", TIMEOUT)
+    for wait in (*CONNECT_WAITS, None):
+        try:
+            return getattr(requests, method)(url, **kw)
+        except requests.ConnectionError as e:
+            if wait is None or not _never_connected(e):
+                raise
+            print(f"Sambungan gagal dibuka; mencoba lagi dalam {wait} detik.")
+            time.sleep(wait)
+
+
 def get(url, service, **kw):
-    return check(requests.get(url, timeout=TIMEOUT, **kw), service)
+    return check(send("get", url, **kw), service)
 
 
 def post(url, service, **kw):
-    return check(requests.post(url, timeout=TIMEOUT, **kw), service)
+    return check(send("post", url, **kw), service)

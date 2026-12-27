@@ -1,3 +1,5 @@
+import pytest
+
 from artikel import quality
 
 SENT = "Aku mengayuh sepeda dari Bogor ke Puncak pagi itu. "  # 9 kata
@@ -77,3 +79,14 @@ def test_preachy_closing_is_flagged():
 
 def test_same_phrase_far_from_closing_is_fine():
     assert quality.check_thread_article("Pelatih mengajarkan kita teknik.\n\n" + BODY, "utas") == []
+
+
+@pytest.mark.parametrize("text, bad", [
+    ("Angka ini didapat dari target 75 menit dikurangi 60 menit.", True),
+    ("Angka kegagalan ini didapat dari total 68 pelari.", True),
+    ("Jika dihitung dengan mengurangi waktu A dengan waktu B, selisihnya 3 menit.", True),
+    ("Data ini didapat dari panitia.", False),
+])
+def test_shown_arithmetic_is_flagged(text, bad):
+    found = [i for i in quality.check_thread_article(text + "\n\n" + BODY, "utas") if "hitungan" in i]
+    assert bool(found) is bad

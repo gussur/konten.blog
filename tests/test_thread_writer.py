@@ -55,13 +55,21 @@ class Fake:
     def __init__(self, monkeypatch, quality=(), facts=(), revision=None, write=None):
         self.calls, self.quality, self.facts = [], list(quality), list(facts)
         self.revision, self.draft = revision, write or DRAFT
+        self.found, self.searches, self.args = ("temuan baru", [{"title": "d.com", "uri": "https://d.com/x"}]), [], []
         monkeypatch.setattr(tw.writer, "research_prompted", lambda *a: ("catatan riset", SRC))
+        monkeypatch.setattr(tw.gemini, "research", self.search)
         monkeypatch.setattr(tw, "find_angle", lambda *a: ANGLE)
         monkeypatch.setattr(tw.quality, "check_thread_article",
                             lambda md, thread: self.quality.pop(0) if self.quality else [])
         for name in ("write", "fact_check", "revise"):
-            monkeypatch.setattr(tw.thread_prompts, name, lambda *a, _n=name: _n)
+            monkeypatch.setattr(tw.thread_prompts, name, lambda *a, _n=name, **k: self.args.append((_n, a, k)) or _n)
         monkeypatch.setattr(tw.gemini, "generate_json", self.answer)
+
+    def search(self, key, model, prompt):
+        self.searches.append(prompt)
+        if isinstance(self.found, Exception):
+            raise self.found
+        return self.found
 
     def answer(self, key, model, prompt, temperature=0.7):
         self.calls.append(prompt)
@@ -84,10 +92,59 @@ def test_produce_clean_no_revision(monkeypatch):
     assert fake.calls == ["write", "fact_check"]
 
 
-def test_produce_revises_once_and_marks_rest(monkeypatch):
-    fake = Fake(monkeypatch, facts=[[FINDING], [FINDING]], revision=dict(DRAFT))
+def test_doubtful_fact_is_searched_again_before_revision(monkeypatch):
+    better = {**DRAFT, "markdown": "Ada 905 pelari."}
+    fake = Fake(monkeypatch, facts=[[FINDING], []], revision=better)
+    article, _, sources, issues = run()
+    assert article["markdown"] == "Ada 905 pelari." and issues == []
+    assert len(fake.searches) == 1 and "900 pelari" in fake.searches[0]
+    assert [s["title"] for s in sources] == ["a.com", "b.com", "c.com", "d.com"]
+    revise = next(a for n, a, k in fake.args if n == "revise")
+    last_check = [a for n, a, k in fake.args if n == "fact_check"][-1]
+    assert "temuan baru" in revise[5] and "temuan baru" in last_check[2]
+
+
+def test_same_source_is_not_listed_twice(monkeypatch):
+    fake = Fake(monkeypatch, facts=[[FINDING], []], revision=dict(DRAFT))
+    fake.found = ("temuan", [SRC[0]])
+    assert run()[2] == SRC
+
+
+@pytest.mark.parametrize("found", [ApiError("sibuk"), ("karangan tanpa sumber", [])])
+def test_failed_search_does_not_add_notes(monkeypatch, found):
+    fake = Fake(monkeypatch, facts=[[FINDING], []], revision=dict(DRAFT))
+    fake.found = found
+    assert run()[2] == SRC
+    assert next(a for n, a, k in fake.args if n == "revise")[5] == "catatan riset"
+
+
+def test_quality_issue_alone_needs_no_search_and_one_revision(monkeypatch):
+    fake = Fake(monkeypatch, quality=[["Panjang"], ["Panjang"]], revision=dict(DRAFT))
+    assert run()[3] == ["Panjang"]
+    assert fake.searches == [] and fake.calls.count("revise") == 1
+
+
+def test_second_revision_failure_keeps_first_revision(monkeypatch):
+    fake = Fake(monkeypatch, facts=[[FINDING], [FINDING]])
+    replies = [{**DRAFT, "markdown": "Revisi: 900 pelari."}, ApiError("sibuk")]
+    original = fake.answer
+
+    def answer(key, model, prompt, temperature=0.7):
+        if prompt == "revise":
+            fake.revision = replies.pop(0)
+        return original(key, model, prompt, temperature)
+
+    monkeypatch.setattr(tw.gemini, "generate_json", answer)
     article, _, _, issues = run()
-    assert fake.calls.count("revise") == 1
+    assert article["markdown"].startswith("Revisi: 900 pelari [CEK:")
+    assert any("Revisi otomatis gagal" in i for i in issues)
+
+
+def test_produce_removes_then_marks_rest(monkeypatch):
+    fake = Fake(monkeypatch, facts=[[FINDING], [FINDING], [FINDING]], revision=dict(DRAFT))
+    article, _, _, issues = run()
+    assert fake.calls.count("revise") == 2 and len(fake.searches) == 1
+    assert [k.get("remove") for n, a, k in fake.args if n == "revise"] == [False, True]
     assert "[CEK: tidak ada di sumber]" in article["markdown"]
     assert issues
 
@@ -145,6 +202,18 @@ def test_prompts_carry_editorial_rules():
     for part in ("tanggal", "jarak", "rekor", "sumber berbeda"):
         assert part in check
     assert "tanggal" in thread_prompts.research("U", "")
+
+
+def test_prompts_avoid_false_alarms_and_shown_arithmetic():
+    rules = thread_prompts.write("U", "", ANGLE, "R", SRC)
+    assert "harus disertai cara menghitungnya" not in rules and "angka ini didapat dari" in rules
+    assert "Sebut nama sumber di dalam kalimat untuk fakta penting" not in rules
+    check = thread_prompts.fact_check("A", "U", "R", SRC)
+    assert "BUKAN temuan" in check and "nama sumber" in check
+    keep = thread_prompts.revise(DRAFT, ["M"], "U", "", ANGLE, "R", SRC)
+    drop = thread_prompts.revise(DRAFT, ["M"], "U", "", ANGLE, "R", SRC, remove=True)
+    assert "longgarkan" in keep and "hapus kalimatnya" in drop
+    assert "KUTIPAN" in thread_prompts.recheck([{"kutipan": "KUTIPAN", "alasan": "A"}])
 
 
 def test_prompts_limit_markdown_syntax():
