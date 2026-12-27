@@ -162,3 +162,9 @@ def test_title_and_excerpt_have_no_markup(setup):
     wp = setup(produce=lambda *a: ({**ARTICLE, "titles": ["**Judul** *A*"], "meta_description": "*M*"}, ANGLE, SOURCES, []))
     et.main()
     assert (wp.saved[1]["title"], wp.saved[1]["excerpt"]) == ("Judul A", "M")
+
+
+def test_saved_draft_warns_about_markers(setup):
+    wp = setup(produce=lambda *a: ({**ARTICLE, "markdown": "Isi [CEK: x]."}, ANGLE, SOURCES, []))
+    et.main()
+    assert "1 penanda" in wp.saved[1]["content"] and "<mark" in wp.saved[1]["content"]

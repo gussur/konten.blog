@@ -41,6 +41,7 @@ Workflow `Utas Jadi Artikel` (tiap jam) mengembangkan draf utas pilihanmu menjad
 Sebelum terbit:
 
 - hapus kotak catatan di atas (berisi sudut, usulan judul, sumber, dan utas asli);
+- bereskan semua penanda kuning; jumlahnya tertulis merah di paling atas draf;
 - periksa bagian bertanda `[CEK: ...]`, yaitu fakta yang tidak ditemukan di sumber;
 - isi atau hapus `[PENGALAMAN AGUS: ...]`.
 

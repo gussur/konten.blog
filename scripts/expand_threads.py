@@ -41,7 +41,8 @@ def _expand(key, model, wp, post):
         article, angle, sources, issues = thread_writer.produce(key, model, thread, note)
         titles = [render.plain(t) for t in article.get("titles") or [FALLBACK_TITLE]]
         meta = render.plain(article.get("meta_description") or "")
-        content = (render.thread_note_box(angle, sources, titles, meta, issues, thread,
+        content = (render.marker_warning(article["markdown"])
+                   + render.thread_note_box(angle, sources, titles, meta, issues, thread,
                                           note, thread_post.images(post["raw"]))
                    + render.to_html(article["markdown"]))
     except Exception as e:  # jawaban AI tak terduga pun harus mengembalikan draf, bukan menggantungnya

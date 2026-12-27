@@ -53,3 +53,27 @@ def test_thread_article_limits():
     assert quality.check_thread_article(ok, "utas lain") == []
     assert any("Panjang" in i for i in quality.check_thread_article(words("b", 100), "utas"))
     assert any("Kemiripan" in i for i in quality.check_thread_article(ok, ok))
+
+
+THREAD = "Selasa malam lalu saya lari 5,2 kilometer. Mau melambat, ya tinggal melambat."
+BODY = ". ".join(words(f"k{i}x", 10) for i in range(70)) + "."
+
+
+def test_marker_holding_story_from_thread_is_flagged():
+    md = BODY + "\n\n[PENGALAMAN AGUS: Di sini saya teringat. Selasa malam lalu saya lari 5,2 kilometer.]"
+    assert any("sudah ada di utas" in i for i in quality.check_thread_article(md, THREAD))
+
+
+def test_marker_asking_for_story_is_fine():
+    md = BODY + "\n\n[PENGALAMAN AGUS: ceritakan saat menjadi pemandu lari]"
+    assert quality.check_thread_article(md, THREAD) == []
+
+
+def test_preachy_closing_is_flagged():
+    md = BODY + "\n\nKasus ini mengajarkan kita bahwa aturan bisa lupa. Ini pelajaran berharga."
+    found = [i for i in quality.check_thread_article(md, "utas") if "petuah" in i]
+    assert len(found) == 1 and "mengajarkan kita" in found[0] and "pelajaran berharga" in found[0]
+
+
+def test_same_phrase_far_from_closing_is_fine():
+    assert quality.check_thread_article("Pelatih mengajarkan kita teknik.\n\n" + BODY, "utas") == []

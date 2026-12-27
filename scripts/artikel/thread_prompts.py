@@ -14,12 +14,16 @@ RULES = f"""ATURAN MENULIS:
 - Jangan sekadar menyambung atau memanjangkan utas. Paling banyak seperempat isi boleh sama dengan utas.
 - Lugas, kalimat pendek (rata-rata di bawah 20 kata). Subjudul "##" memberi tahu isi bagiannya.
 - TIDAK PUITIS: maksimal satu kiasan per bagian, hanya bila memperjelas. Tanpa renungan kosong.
-- Tutup dengan bekal yang bisa dipakai pembaca, bukan petuah. Tidak harus berupa daftar.
+- Tutup dengan fakta terakhir, pertanyaan yang masih terbuka, atau bekal yang bisa dipakai pembaca.
+  Jangan berupa petuah seperti "kasus ini mengajarkan kita" atau "pelajaran berharga".
 - Pakai "aku" atau "saya" sesuai pilihan di utas.
 - Hanya pakai fakta dari utas dan catatan riset. Jangan mengarang angka, nama, kutipan, atau kejadian.
   Angka hasil hitungan harus disertai cara menghitungnya.
-- Jangan mengarang pengalaman pribadi Agus. Bila cerita pribadi akan membantu, tulis penanda
-  [PENGALAMAN AGUS: apa yang perlu diceritakan di sini].
+- Pengalaman Agus yang sudah ada di utas ditulis langsung sebagai kalimat biasa, tanpa penanda.
+  Selain itu jangan mengarang pengalaman pribadinya. Bila cerita baru akan membantu, tulis penanda
+  [PENGALAMAN AGUS: apa yang perlu diceritakan di sini], berisi permintaan singkat, bukan ceritanya.
+- Bila sumber berbeda soal tanggal, jarak, atau catatan waktu, sebut perbedaannya atau pakai bentuk yang
+  pasti benar (misalnya "November 2026"). Jangan memilih satu angka diam-diam.
 - Orang biasa yang sengaja tidak dinamai di utas juga tidak dinamai di artikel.
 - Markdown yang boleh: "##", "###", **tebal**, "- ", "1. ", dan [teks](alamat). Tanpa *miring*, tabel,
   kutipan ">", atau judul "#".
@@ -48,6 +52,7 @@ def research(thread, note):
 
 Cari di web, lalu tulis catatan riset berupa poin fakta konkret. Setiap poin sebutkan sumbernya.
 1. Periksa fakta utama di utas: angka, nama, tanggal. Sebutkan bila sumber berbeda dengan utas.
+   Untuk setiap tanggal, jarak, catatan waktu, dan rekor, cari sumber kedua dan catat bila berbeda.
 2. Cari hal yang BELUM ada di utas: penyebab, aturan resmi, data, kasus pembanding, dan cara
    menghitung atau menerapkannya.
 Jangan menulis artikel; hanya catatan fakta."""
@@ -118,8 +123,12 @@ utas dan catatan riset. {MATERIAL_NOTE}
 Daftar sumber:
 {_numbered(sources)}
 
-Laporkan hanya yang TIDAK didukung utas maupun riset, termasuk hitungan yang salah dan pengalaman pribadi
-yang tidak ada di utas. Abaikan penanda [PENGALAMAN AGUS: ...]. "kutipan" harus disalin persis dari
+Laporkan:
+- yang TIDAK didukung utas maupun riset, termasuk hitungan yang salah dan pengalaman pribadi yang tidak
+  ada di utas;
+- tanggal, jarak, catatan waktu, rekor, kurs, dan klaim seperti "pertama" atau "terbaik" yang ditulis lebih
+  pasti daripada bahannya, atau yang sumber berbeda tetapi perbedaannya tidak disebut.
+Periksa butir-butir itu satu per satu. Abaikan penanda [PENGALAMAN AGUS: ...]. "kutipan" harus disalin persis dari
 artikel: potongan unik sepanjang 4 sampai 10 kata yang memuat fakta itu, bukan angka saja.
 
 Jawab JSON: {{"tidak_ditemukan": [{{"kutipan": str, "alasan": str}}]}}"""
