@@ -8,6 +8,11 @@ MIN_TAKEAWAYS = 3
 MAX_AVG_SENTENCE = 22
 THREAD_MIN_WORDS, THREAD_MAX_WORDS = 600, 1200
 MAX_OVERLAP = 0.25
+CLOSING_WORDS = 150
+PREACHY = [
+    "mengajarkan kita", "mengingatkan kita", "mengajarkan bahwa", "pelajaran berharga", "bagi kita yang",
+    "mari kita", "hikmah", "sudah sepatutnya", "sudah seharusnya", "tidak seharusnya", "menjadi bukti nyata",
+]
 RUN = 6  # jumlah kata berurutan yang dianggap salinan
 
 
@@ -57,9 +62,22 @@ def overlap(markdown, thread):
     return len(copied) / len(art)
 
 
+def _story_markers(markdown, thread):
+    """Penanda pengalaman yang isinya sebenarnya sudah diceritakan di utas."""
+    return [m for m in re.findall(r"\[PENGALAMAN AGUS:([^\]]*)\]", markdown) if overlap(m, thread) > 0]
+
+
 def check_thread_article(markdown, thread):
     issues = check_draft(markdown, THREAD_MIN_WORDS, THREAD_MAX_WORDS, takeaway=False)
     share = overlap(markdown, thread)
     if share > MAX_OVERLAP:
         issues.append(f"Kemiripan dengan utas {share:.0%}; maksimal {MAX_OVERLAP:.0%}.")
+    if _story_markers(markdown, thread):
+        issues.append("Penanda [PENGALAMAN AGUS] berisi cerita yang sudah ada di utas; "
+                      "tulis ceritanya langsung sebagai kalimat biasa, tanpa penanda.")
+    closing = " ".join(markdown.lower().split()[-CLOSING_WORDS:])
+    preachy = [p for p in PREACHY if p in closing]
+    if preachy:
+        issues.append(f"Penutup bernada petuah ({', '.join(preachy)}); tutup dengan fakta terakhir, "
+                      "pertanyaan yang masih terbuka, atau hal yang bisa dipakai pembaca.")
     return issues

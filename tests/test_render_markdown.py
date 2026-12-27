@@ -26,7 +26,6 @@ from artikel import render
     ("- a\n  lanjut\n- b", "<ul><li>a lanjut</li><li>b</li></ul>"),
     ("| A | B |\n|---|:--|\n| 1 | *2* |",
      "<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td><em>2</em></td></tr></tbody></table>"),
-    ("Ada 900 [CEK: tak ada]", "<p>Ada 900 [CEK: tak ada]</p>"),
 ])
 def test_to_html(md, expected):
     assert render.to_html(md) == expected
@@ -34,3 +33,15 @@ def test_to_html(md, expected):
 
 def test_plain_removes_markup():
     assert render.plain("**Judul** *bagus* & <i>rapi</i>") == "Judul bagus & rapi"
+
+
+def test_markers_are_highlighted():
+    html = render.to_html("Isi [PENGALAMAN AGUS: cerita *lama*] dan 900 [CEK: beda].")
+    assert html.count("<mark") == 2
+    assert "[PENGALAMAN AGUS: cerita <em>lama</em>]</mark>" in html and "[CEK: beda]</mark>" in html
+
+
+def test_marker_warning_counts():
+    text = render.marker_warning("a [CEK: x] b [CEK: y] [PENGALAMAN AGUS: z]")
+    assert "3 penanda" in text and "2 [CEK]" in text and "1 [PENGALAMAN AGUS]" in text
+    assert render.marker_warning("bersih") == ""

@@ -5,6 +5,19 @@ import re
 _TAGS = {"b": "strong", "strong": "strong", "i": "em", "em": "em"}
 
 
+_MARKER = re.compile(r"\[(CEK|PENGALAMAN AGUS):[^\]]*\]")
+
+
+def marker_warning(markdown):
+    """Peringatan untuk kotak catatan bila masih ada penanda yang harus dibereskan."""
+    found = _MARKER.findall(markdown)
+    if not found:
+        return ""
+    detail = ", ".join(f"{found.count(k)} [{k}]" for k in ("CEK", "PENGALAMAN AGUS") if k in found)
+    return ('<p style="color:#b00020"><strong>JANGAN TERBITKAN DULU: masih ada '
+            f"{len(found)} penanda kuning di artikel ({detail}).</strong> Isi atau hapus semuanya.</p>")
+
+
 def _inline(text):
     kept = []
 
@@ -27,12 +40,13 @@ def _inline(text):
     text = re.sub(r"(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=\S)\*(?![\w*])", r"<em>\1</em>", text)
     text = re.sub(r"(?<!\w)_(?=[^\s_])([^_]+?)(?<=\S)_(?!\w)", r"<em>\1</em>", text)
     text = re.sub(r"\s*\*\*(?=\s)|\*\*", "", text)  # tanda tebal tanpa pasangan
+    text = _MARKER.sub(r'<mark style="background:#ffd54f">\g<0></mark>', text)
     return re.sub(r"\x00(\d+)\x00", lambda m: kept[int(m.group(1))], text)
 
 
 def plain(text):
     """Teks tanpa format, untuk judul dan ringkasan."""
-    return _html.unescape(re.sub(r"</?(?:strong|em|br|a)\b[^>]*>", "", _inline(text))).strip()
+    return _html.unescape(re.sub(r"</?(?:strong|em|br|a|mark)\b[^>]*>", "", _inline(text))).strip()
 
 
 def _cells(line):

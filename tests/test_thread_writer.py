@@ -138,6 +138,15 @@ def test_other_prompts_carry_their_material():
         assert part in r
 
 
+def test_prompts_carry_editorial_rules():
+    rules = thread_prompts.write("U", "", ANGLE, "R", SRC)
+    assert "sudah ada di utas" in rules and "mengajarkan kita" in rules
+    check = thread_prompts.fact_check("A", "U", "R", SRC)
+    for part in ("tanggal", "jarak", "rekor", "sumber berbeda"):
+        assert part in check
+    assert "tanggal" in thread_prompts.research("U", "")
+
+
 def test_prompts_limit_markdown_syntax():
     assert "Markdown yang boleh" in thread_prompts.write("U", "", ANGLE, "R", SRC)
 

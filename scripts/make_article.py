@@ -39,7 +39,7 @@ def main():
         article, sources, issues = writer.produce(key, model, idea)
         article_titles = [render.plain(t) for t in article.get("titles") or [idea["title"]]]
         meta = render.plain(article.get("meta_description") or "")
-        html = render.note_box(idea, others, sources, article_titles, meta, issues) + render.to_html(article["markdown"])
+        html = render.marker_warning(article["markdown"]) + render.note_box(idea, others, sources, article_titles, meta, issues) + render.to_html(article["markdown"])
         post_id = wordpress.create_draft(*wp, article_titles[0], html, meta)
     except (ApiError, KeyError, requests.RequestException) as e:
         print(f"::error::{e}")

@@ -90,3 +90,12 @@ def test_title_and_excerpt_have_no_markup(env, monkeypatch):
     monkeypatch.setattr(make_article.wordpress, "create_draft", lambda *a: sent.append((a[3], a[5])) or 9)
     make_article.main()
     assert sent == [("Judul A", "M")]
+
+
+def test_saved_draft_warns_about_markers(env, monkeypatch):
+    sent = []
+    article = {**ARTICLE, "markdown": "Isi [PENGALAMAN AGUS: x]."}
+    monkeypatch.setattr(make_article.writer, "produce", lambda *a: (article, SOURCES, []))
+    monkeypatch.setattr(make_article.wordpress, "create_draft", lambda *a: sent.append(a[4]) or 9)
+    make_article.main()
+    assert "1 penanda" in sent[0]
