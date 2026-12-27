@@ -9,6 +9,8 @@ MAX_AVG_SENTENCE = 22
 THREAD_MIN_WORDS, THREAD_MAX_WORDS = 600, 1200
 MAX_OVERLAP = 0.25
 CLOSING_WORDS = 150
+ARITHMETIC = re.compile(r"\b(?:angka|jumlah|selisih)\b[^.\n]{0,40}\b(?:didapat|diperoleh|dihitung) dari\b"
+                        r"|\bdihitung dengan (?:mengurangi|menjumlahkan|membagi|mengalikan)\b", re.I)
 PREACHY = [
     "mengajarkan kita", "mengingatkan kita", "mengajarkan bahwa", "pelajaran berharga", "bagi kita yang",
     "mari kita", "hikmah", "sudah sepatutnya", "sudah seharusnya", "tidak seharusnya", "menjadi bukti nyata",
@@ -75,6 +77,9 @@ def check_thread_article(markdown, thread):
     if _story_markers(markdown, thread):
         issues.append("Penanda [PENGALAMAN AGUS] berisi cerita yang sudah ada di utas; "
                       "tulis ceritanya langsung sebagai kalimat biasa, tanpa penanda.")
+    shown = ARITHMETIC.search(markdown)
+    if shown:
+        issues.append(f"Penjelasan hitungan yang tidak perlu (\"{shown.group(0)}\"); tulis hasilnya saja.")
     closing = " ".join(markdown.lower().split()[-CLOSING_WORDS:])
     preachy = [p for p in PREACHY if p in closing]
     if preachy:

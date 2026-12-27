@@ -18,7 +18,8 @@ RULES = f"""ATURAN MENULIS:
   Jangan berupa petuah seperti "kasus ini mengajarkan kita" atau "pelajaran berharga".
 - Pakai "aku" atau "saya" sesuai pilihan di utas.
 - Hanya pakai fakta dari utas dan catatan riset. Jangan mengarang angka, nama, kutipan, atau kejadian.
-  Angka hasil hitungan harus disertai cara menghitungnya.
+  Hitungan sederhana ditulis hasilnya saja, tanpa penjelasan seperti "angka ini didapat dari ... dikurangi ...".
+  Cara menghitung hanya ditulis bila memang itu yang ingin diketahui pembaca.
 - Pengalaman Agus yang sudah ada di utas ditulis langsung sebagai kalimat biasa, tanpa penanda.
   Selain itu jangan mengarang pengalaman pribadinya. Bila cerita baru akan membantu, tulis penanda
   [PENGALAMAN AGUS: apa yang perlu diceritakan di sini], berisi permintaan singkat, bukan ceritanya.
@@ -102,7 +103,8 @@ Sudut:
 
 Daftar sumber:
 {_numbered(sources)}
-Sebut nama sumber di dalam kalimat untuk fakta penting. Bila sumber berbeda, sebut perbedaannya.
+Sebut nama sumber di dalam kalimat hanya untuk klaim yang diperdebatkan atau bila sumber berbeda, dan hanya
+sumber dari daftar di atas. Fakta yang disepakati ditulis langsung, tanpa "berdasarkan data dari ...".
 
 Contoh tulisan Agus, hanya untuk irama kalimat dan cara menjelaskan. Fakta di dalamnya tidak boleh dipakai.
 {_block("contoh_gaya", STYLE_SAMPLE)}
@@ -128,18 +130,34 @@ Laporkan:
   ada di utas;
 - tanggal, jarak, catatan waktu, rekor, kurs, dan klaim seperti "pertama" atau "terbaik" yang ditulis lebih
   pasti daripada bahannya, atau yang sumber berbeda tetapi perbedaannya tidak disebut.
+Yang BUKAN temuan: hitungan yang benar dari angka di bahan, dan penyebutan nama sumber yang ada di daftar
+sumber atau riset (misalnya "Wikipedia" untuk wikipedia.org) selama faktanya didukung.
 Periksa butir-butir itu satu per satu. Abaikan penanda [PENGALAMAN AGUS: ...]. "kutipan" harus disalin persis dari
 artikel: potongan unik sepanjang 4 sampai 10 kata yang memuat fakta itu, bukan angka saja.
 
 Jawab JSON: {{"tidak_ditemukan": [{{"kutipan": str, "alasan": str}}]}}"""
 
 
-def revise(article, issues, thread, note, angle, notes, sources):
+def recheck(findings):
+    claims = "\n".join(f'{i}. "{f["kutipan"]}" (masalah: {f["alasan"]})' for i, f in enumerate(findings, 1))
+    return f"""Periksa ulang klaim dari artikel berikut dengan mencari di web, satu per satu. {MATERIAL_NOTE}
+
+{_block("klaim", claims)}
+
+Untuk setiap nomor tulis: BENAR, SALAH (sebut fakta yang benar), SUMBER BERBEDA (sebut masing-masing), atau
+TIDAK KETEMU, disertai fakta konkret dan nama sumbernya. Utamakan sumber resmi atau sumber pertama.
+Jangan menebak; tanpa sumber berarti TIDAK KETEMU."""
+
+
+def revise(article, issues, thread, note, angle, notes, sources, remove=False):
+    doubtful = ("Fakta yang tidak didukung: hapus kalimatnya, termasuk bila ia bagian dari \"tambahan\"." if remove else
+                "Fakta yang tidak didukung dibetulkan menurut riset, terutama bagian HASIL CEK ULANG. Bila tetap tidak\n"
+                "ditemukan, longgarkan sampai pasti benar atau hapus.")
     return f"""Artikel berikut punya masalah:
 {chr(10).join("- " + i for i in issues)}
 
-Perbaiki semua masalah itu. Fakta yang tidak didukung dihapus atau diganti dengan fakta dari bahan.
-Pertahankan sudut, semua "tambahan", dan penanda [PENGALAMAN AGUS: ...]. Panjang tetap 600 sampai 1.200 kata.
+Perbaiki semua masalah itu. {doubtful}
+Pertahankan sudut, "tambahan" yang didukung bahan, dan penanda [PENGALAMAN AGUS: ...]. Panjang tetap 600 sampai 1.200 kata.
 {_direction(note)}
 {RULES}
 

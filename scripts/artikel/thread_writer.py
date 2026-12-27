@@ -1,4 +1,4 @@
-"""Utas -> riset -> sudut -> tulis -> periksa -> (maks. satu) revisi."""
+"""Utas -> riset -> sudut -> tulis -> periksa -> cari ulang fakta meragukan -> revisi (maks. dua)."""
 import re
 
 import requests
@@ -108,21 +108,39 @@ def _check(api_key, model, markdown, thread, notes, sources):
     return issues, findings, []
 
 
+def _search_again(api_key, model, findings, notes, sources):
+    """Cari lagi fakta yang meragukan; tambahkan hasilnya ke catatan riset bila ada sumbernya."""
+    try:
+        extra, found = gemini.research(api_key, model, thread_prompts.recheck(findings))
+    except (ApiError, requests.RequestException):
+        return notes, sources
+    if not found:  # jawaban tanpa pencarian tidak bisa dipercaya
+        return notes, sources
+    known = {s["uri"] for s in sources}
+    return f"{notes}\n\nHASIL CEK ULANG:\n{extra}", sources + [s for s in found if s["uri"] not in known]
+
+
 def produce(api_key, model, thread, catatan):
     notes, sources = writer.research_prompted(api_key, model, thread_prompts.research(thread, catatan))
     angle = find_angle(api_key, model, thread, catatan, notes, sources)
     article = _article(gemini.generate_json(
         api_key, model, thread_prompts.write(thread, catatan, angle, notes, sources)))
     issues, findings, trouble = _check(api_key, model, article["markdown"], thread, notes, sources)
-    if issues or findings:
+    for remove in (False, True):  # revisi kedua hanya untuk membuang fakta yang tetap tidak didukung
+        if not findings and (remove or not issues):
+            break
+        if findings and not remove:
+            notes, sources = _search_again(api_key, model, findings, notes, sources)
         problems = issues + [_finding_text(f) for f in findings]
         try:
             revised = _article(gemini.generate_json(
                 api_key, model,
-                thread_prompts.revise(article, problems, thread, catatan, angle, notes, sources), temperature=0.4))
-            article = {**article, **{k: v for k, v in revised.items() if v}}
-            issues, findings, trouble = _check(api_key, model, article["markdown"], thread, notes, sources)
+                thread_prompts.revise(article, problems, thread, catatan, angle, notes, sources, remove=remove),
+                temperature=0.4))
         except (ApiError, requests.RequestException) as e:
-            trouble = trouble + [f"Revisi otomatis gagal ({e}); ini draf pertama."]
+            trouble = trouble + [f"Revisi otomatis gagal ({e}); ini versi sebelum revisi itu."]
+            break
+        article = {**article, **{k: v for k, v in revised.items() if v}}
+        issues, findings, trouble = _check(api_key, model, article["markdown"], thread, notes, sources)
     markdown, unverified = mark_unverified(article["markdown"], findings)
     return {**article, "markdown": markdown}, angle, sources, issues + unverified + trouble
