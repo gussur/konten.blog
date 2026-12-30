@@ -62,3 +62,21 @@ def test_search_suggestions_keeps_partial_results_when_one_query_blocked(monkeyp
     out = ideas.search_suggestions(["lari"])
     assert [o["text"] for o in out] == ["lari pemula", "lari cara pemula"]
     assert "::warning::" in capsys.readouterr().out
+
+
+def test_threads_posts_kept_unranked_when_insights_denied(monkeypatch, fake_response, capsys):
+    def get(url, params=None, **k):
+        if url.endswith("/me/threads"):
+            return fake_response(200, {"data": [{"id": "1", "text": "Satu"}, {"id": "2", "text": "Dua"}]})
+        return fake_response(400, {"error": {"code": 10, "message": "izin insights"}})
+
+    monkeypatch.setattr(ideas.requests, "get", get)
+    top = ideas.threads_top_posts("t", top=5)
+    assert [p["text"] for p in top] == ["Satu", "Dua"]
+    assert "insights" in capsys.readouterr().out
+
+
+def test_search_suggestions_capped(monkeypatch, fake_response):
+    monkeypatch.setattr(ideas.requests, "get",
+                        lambda url, params=None, **k: fake_response(200, [params["q"], [params["q"] + str(i) for i in range(10)]]))
+    assert len(ideas.search_suggestions(["lari", "sepeda"], limit=12)) == 12

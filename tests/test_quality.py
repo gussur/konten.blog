@@ -90,3 +90,10 @@ def test_same_phrase_far_from_closing_is_fine():
 def test_shown_arithmetic_is_flagged(text, bad):
     found = [i for i in quality.check_thread_article(text + "\n\n" + BODY, "utas") if "hitungan" in i]
     assert bool(found) is bad
+
+
+def test_banned_phrase_matches_whole_words_only():
+    from artikel import quality
+    text = "## A\n" + "Kami berbisik pelan. Bisikannya tidak terdengar. " * 3
+    assert not any("bisikan" in i for i in quality.check_draft(text, min_words=1, takeaway=False))
+    assert any("bisikan" in i for i in quality.check_draft("Ada bisikan angin.", min_words=1, takeaway=False))

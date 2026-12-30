@@ -21,7 +21,7 @@ def existing_titles(wp_url, user, password):
         resp = send(
             "get",
             f"{base}/wp-json/wp/v2/posts",
-            params={"status": "publish,draft", "per_page": 100, "page": page, "_fields": "title"},
+            params={"status": "publish,draft,future,pending,private", "per_page": 100, "page": page, "_fields": "title"},
             headers=_auth(user, password),
         )
         if resp.status_code == 400 and page > 1:  # melewati halaman terakhir

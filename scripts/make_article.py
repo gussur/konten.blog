@@ -33,7 +33,7 @@ def main():
         print(f"{len(candidates)} calon ide terkumpul.")
 
         scored = gemini.generate_json(key, model, prompts.scoring_prompt(candidates, titles), temperature=0.4)
-        idea, others = select.choose_idea(scored.get("ideas", []), titles)
+        idea, others = select.choose_idea(select.ideas_from(scored), titles)
         print(f"Ide terpilih: {idea['title']}")
 
         article, sources, issues = writer.produce(key, model, idea)

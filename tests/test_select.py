@@ -48,3 +48,17 @@ def test_too_similar_catches_long_title_containing_old_one():
 
 def test_too_similar_ignores_one_word_old_title():
     assert not select.too_similar("Tips lari pagi untuk pemula", "Lari")
+
+
+def test_choose_idea_tolerates_odd_gemini_shapes():
+    ideas = [{"title": "Cara Packing Bikepacking", "fit": "4/5", "shareable": "5", "useful": None},
+             {"fit": 5}, "teks lepas", {"title": "Lari Pagi", "fit": 1}]
+    idea, others = select.choose_idea(ideas, [])
+    assert idea["title"] == "Cara Packing Bikepacking"
+    assert [o["title"] for o in others] == ["Lari Pagi"]
+
+
+def test_ideas_from_handles_list_or_dict():
+    assert select.ideas_from({"ideas": [{"title": "a"}]}) == [{"title": "a"}]
+    assert select.ideas_from([{"title": "a"}]) == [{"title": "a"}]
+    assert select.ideas_from("x") == []

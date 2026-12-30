@@ -34,7 +34,7 @@ def check_draft(markdown, min_words=MIN_WORDS, max_words=MAX_WORDS, takeaway=Tru
         issues.append(f"Panjang {words} kata; harus {min_words}-{max_words} kata.")
     low = markdown.lower()
     for phrase in BANNED_PHRASES:
-        if phrase in low:
+        if re.search(rf"\b{re.escape(phrase)}\b", low):
             issues.append(f"Memakai frasa puitis terlarang: '{phrase}'.")
     n = _takeaway_items(markdown)
     if takeaway and n < MIN_TAKEAWAYS:

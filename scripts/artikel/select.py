@@ -25,11 +25,27 @@ def too_similar(idea_title, old_title):
     return len(ta & tb) / len(ta | tb) >= 0.5
 
 
+def _score(value):
+    """Skor dari Gemini bisa 4, "4", "4/5", atau kosong; ambil angka pertamanya."""
+    found = re.search(r"\d+(?:\.\d+)?", str(value or ""))
+    return float(found.group()) if found else 0.0
+
+
 def _total(idea):
-    return sum(int(idea.get(k, 0) or 0) for k in ("fit", "shareable", "useful"))
+    return sum(_score(idea.get(k)) for k in ("fit", "shareable", "useful"))
+
+
+def ideas_from(scored):
+    """Daftar ide dari jawaban Gemini, yang kadang berupa list, bukan {"ideas": [...]}."""
+    if isinstance(scored, dict):
+        scored = scored.get("ideas", [])
+    return scored if isinstance(scored, list) else []
 
 
 def choose_idea(ideas, titles):
+    ideas = [i for i in ideas if isinstance(i, dict) and isinstance(i.get("title"), str) and i["title"].strip()]
+    if not ideas:
+        raise ApiError("Gemini tidak mengembalikan ide yang bisa dipakai (tanpa judul).")
     ranked = sorted(ideas, key=_total, reverse=True)
     fresh, clashes = [], []
     for idea in ranked:

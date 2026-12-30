@@ -65,3 +65,15 @@ def test_save_draft_forces_draft(monkeypatch, fake_response):
     wordpress.save_draft("https://x", "u", "p", 9, title="T", status="publish")
     assert sent["url"] == "https://x/wp-json/wp/v2/posts/9"
     assert sent["json"] == {"title": "T", "status": "draft"}
+
+
+def test_existing_titles_reads_all_unpublished_statuses(monkeypatch, fake_response):
+    seen = {}
+
+    def get(url, params=None, **k):
+        seen.update(params)
+        return fake_response(200, [])
+
+    monkeypatch.setattr(wordpress.requests, "get", get)
+    wordpress.existing_titles("https://x", "u", "p")
+    assert set(seen["status"].split(",")) == {"publish", "draft", "future", "pending", "private"}

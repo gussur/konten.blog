@@ -29,7 +29,7 @@ def _inline(text):
     text = re.sub(r"\\([*_`#\[\]>~|-])", lambda m: keep(m.group(1)), text)
     # Alamat disimpan dulu supaya "_" dan "*" di dalamnya tidak dianggap format.
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
-                  lambda m: keep(f'<a href="{m.group(2)}">') + m.group(1) + keep("</a>"), text)
+                  lambda m: keep(f'<a href="{m.group(2).replace(chr(34), "&quot;")}">') + m.group(1) + keep("</a>"), text)
     text = re.sub(r"https?://[^\s\x00]+", lambda m: keep(m.group(0)), text)
     text = re.sub(r"&lt;(/?)(strong|em|b|i)&gt;", lambda m: f"<{m.group(1)}{_TAGS[m.group(2).lower()]}>", text, flags=re.I)
     text = re.sub(r"&lt;br\s*/?&gt;", "<br>", text, flags=re.I)

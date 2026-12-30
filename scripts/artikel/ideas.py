@@ -1,4 +1,6 @@
 """Kumpulkan calon ide artikel: utas Threads terpopuler + saran pencarian Google."""
+from itertools import zip_longest
+
 import requests
 
 from artikel.http import TIMEOUT, ApiError, get
@@ -23,24 +25,36 @@ def threads_top_posts(token, limit=50, top=8):
         "Threads",
         params={"fields": "id,text", "limit": limit, "access_token": token},
     ).get("data", [])
-    ranked = []
+    ranked, denied = [], None
     for p in posts:
         if not p.get("text"):
             continue
-        res = get(
-            f"{THREADS_API}/{p['id']}/insights",
-            "Threads (insights)",
-            params={"metric": "likes,replies,reposts,quotes", "access_token": token},
-        )
-        score = sum(v.get("value", 0) for m in res.get("data", []) for v in m.get("values", []))
-        ranked.append({"source": "threads", "text": p["text"][:300], "score": score})
-    ranked.sort(key=lambda x: x["score"], reverse=True)
+        item = {"source": "threads", "text": p["text"][:300]}
+        if denied is None:
+            try:
+                res = get(
+                    f"{THREADS_API}/{p['id']}/insights",
+                    "Threads (insights)",
+                    params={"metric": "likes,replies,reposts,quotes", "access_token": token},
+                )
+                item["score"] = sum(v.get("value", 0) for m in res.get("data", []) for v in m.get("values", []))
+            except ApiError as e:  # tanpa izin insights, teks utas tetap berguna sebagai ide
+                denied = e
+        ranked.append(item)
+    if denied:
+        print(f"::warning::Insights Threads gagal ({denied}); utas terbaru dipakai tanpa peringkat.")
+        ranked = [{"source": "threads", "text": r["text"]} for r in ranked]
+    else:
+        ranked.sort(key=lambda x: x["score"], reverse=True)
     return ranked[:top]
 
 
-def search_suggestions(pillars):
-    seen, out, failed = set(), [], []
+def search_suggestions(pillars, limit=20):
+    """Saran pencarian Google, paling banyak `limit`, dibagi rata antar pilar."""
+    seen, per_pillar, failed = set(), [], []
     for pillar in pillars:
+        out = []
+        per_pillar.append(out)
         for q in (pillar, f"{pillar} cara", f"{pillar} tips"):
             try:
                 r = requests.get(SUGGEST_URL, params={"client": "firefox", "hl": "id", "q": q}, timeout=TIMEOUT)
@@ -55,7 +69,8 @@ def search_suggestions(pillars):
                     out.append({"source": "google", "text": s})
     if failed:
         print(f"::warning::{len(failed)} permintaan saran Google gagal (mis. '{failed[0]}'); hasil lain tetap dipakai.")
-    return out
+    mixed = [s for rank in zip_longest(*per_pillar) for s in rank if s]
+    return mixed[:limit]
 
 
 def collect_candidates(threads_token):
