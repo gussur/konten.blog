@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from artikel.prompts import BANNED_PHRASES
+from artikel.prompts import BANNED_PHRASES, TITLE_RULES
 
 STYLE_SAMPLE = Path(__file__).with_name("contoh_gaya.md").read_text(encoding="utf-8")
 
@@ -109,6 +109,8 @@ sumber dari daftar di atas. Fakta yang disepakati ditulis langsung, tanpa "berda
 Contoh tulisan Agus, hanya untuk irama kalimat dan cara menjelaskan. Fakta di dalamnya tidak boleh dipakai.
 {_block("contoh_gaya", STYLE_SAMPLE)}
 
+{TITLE_RULES}
+
 Jawab JSON: {ARTICLE_JSON}"""
 
 
@@ -175,5 +177,7 @@ Daftar sumber:
 
 Artikel (JSON):
 {json.dumps(article, ensure_ascii=False)}
+
+{TITLE_RULES}
 
 Jawab JSON: {ARTICLE_JSON}"""

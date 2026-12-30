@@ -34,6 +34,16 @@ BANNED_PHRASES = [
 
 TAKEAWAY_HEADING = "## Yang bisa langsung kamu pakai"
 
+TITLE_RULES = """ATURAN JUDUL (berlaku untuk ketiga usulan):
+- Judul menyebut isinya terang-terangan: apa yang dibahas dan untuk siapa. Pembaca tahu isinya tanpa membuka.
+- Sebisa mungkin memuat kata kunci yang diketik orang di Google, di bagian depan.
+- Maksimal 65 karakter. Tanpa kiasan, metafora, permainan kata, atau kalimat puitis.
+- Boleh memakai angka, harga, jarak, atau "cara", "panduan", "daftar", "pengalaman".
+- Contoh BURUK: "Membawa Rumah di Atas Sadel", "Jejak Roda di Tanah Sunyi".
+- Contoh BAIK: "Cara Packing Bikepacking: Daftar Barang dan Beratnya",
+  "Merakit Sepeda Turing Sendiri: Komponen dan Urutannya".
+- Usulan pertama adalah yang paling lugas; itu yang dipakai sebagai judul draf."""
+
 
 def scoring_prompt(candidates, titles):
     return f"""{BLOG_CONTEXT}
@@ -46,6 +56,7 @@ Judul artikel yang SUDAH ADA di blog (jangan usulkan topik yang mirip):
 
 Tugas: usulkan maksimal 5 ide artikel baru yang paling berpotensi dibaca dan dibagikan.
 Contoh patokan ide bagus: "merakit sepeda turing" (praktis, evergreen, dicari orang).
+Judul ide ditulis lugas berisi kata kunci, tanpa kiasan (bukan "Membawa Rumah di Atas Sadel").
 Hindari berita/tren yang cepat basi. Ide harus bisa ditulis dari sudut pengalaman pribadi Agus.
 
 Beri skor 1-5 untuk:
@@ -89,6 +100,8 @@ Catatan riset:
 
 Sumber: {json.dumps(sources, ensure_ascii=False)}
 
+{TITLE_RULES}
+
 Jawab JSON: {{"titles": [3 usulan judul], "meta_description": str (maks 155 karakter),
 "markdown": str}}"""
 
@@ -103,6 +116,8 @@ Artikel berikut punya masalah:
 
 Perbaiki semua masalah itu tanpa menambah fakta baru dan tanpa menghapus penanda [PENGALAMAN AGUS: ...].
 Pertahankan bagian "{TAKEAWAY_HEADING}" dengan minimal 3 butir.
+
+{TITLE_RULES}
 
 Artikel (JSON):
 {json.dumps(article, ensure_ascii=False)}

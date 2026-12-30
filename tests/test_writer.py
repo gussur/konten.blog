@@ -76,3 +76,12 @@ def test_research_prompted_error_has_no_idea_title(monkeypatch):
     monkeypatch.setattr(writer.gemini, "research", lambda *a: ("c", []))
     with pytest.raises(ApiError, match=r"minimal 3\)$"):
         writer.research_prompted("k", "m", "prompt")
+
+
+def test_title_rules_in_every_article_prompt():
+    from artikel import prompts, thread_prompts
+    import inspect
+    idea = {"title": "t", "angle": "a", "keyword": "k"}
+    assert prompts.TITLE_RULES in prompts.writing_prompt(idea, "n", [])
+    assert prompts.TITLE_RULES in prompts.revision_prompt({"markdown": "x"}, ["masalah"])
+    assert inspect.getsource(thread_prompts).count("{TITLE_RULES}") == 2
